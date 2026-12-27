@@ -60,7 +60,11 @@ export function createCluster({ redis, internalToken }) {
   function streamToNodes(nodeIds, key, stream, size, sha256) {
     return nodeIds.map((nodeId) => {
       const copy = new PassThrough();
+      copy.on('error', () => {});   // the failed put() below reports it
       stream.pipe(copy);
+      // The browser went away in the middle (Pause, lost network): end this copy too,
+      // or the storage node would wait for the missing bytes.
+      stream.once('close', () => { if (!stream.readableEnded) copy.destroy(new Error('The upload was interrupted')); });
       return put(nodeId, key, copy, size, sha256).catch((error) => {
         // This node failed: stop feeding it, or it would block the other copies
         stream.unpipe(copy);

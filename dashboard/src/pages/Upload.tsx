@@ -1,0 +1,157 @@
+import { useRef, useState } from 'react';
+import type { DragEvent } from 'react';
+import { Link } from 'react-router';
+import { useAuth } from '../auth';
+import { formatBytes } from '../format';
+import { Button, ErrorText, linkButtonOutline, PageHeader } from '../components/ui';
+import { VideoModal } from '../components/VideoModal';
+import { useUpload } from '../upload';
+import type { Phase } from '../upload';
+
+const STEPS = ['Upload', 'Process', 'Ready'];
+const stepOf: Record<Phase, number> = { idle: 0, uploading: 0, paused: 0, processing: 1, failed: 1, ready: 2 };
+
+function timeLeft(seconds: number) {
+  if (seconds < 60) return `${Math.max(1, Math.ceil(seconds))} s left`;
+  return `${Math.ceil(seconds / 60)} min left`;
+}
+
+function DropZone() {
+  const { state, unfinished, start } = useUpload();
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+
+  function drop(event: DragEvent) {
+    event.preventDefault();
+    setOver(false);
+    const file = event.dataTransfer.files[0];
+    if (file) start(file);
+  }
+
+  return (
+    <>
+      <ErrorText message={state.error} />
+      {unfinished && (
+        <p className="mb-6 border border-neutral-700 px-4 py-3 text-sm">
+          <span className="break-all font-medium">{unfinished.fileName}</span> was not finished. Choose the same file to continue where it stopped.
+        </p>
+      )}
+      <div
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={drop}
+        className={`flex flex-col items-center border border-dashed px-6 py-20 text-center transition ${
+          over ? 'border-white bg-neutral-900' : 'border-neutral-700'
+        }`}
+      >
+        <p className="text-xl font-medium">Drop a video here</p>
+        <p className="mt-2 text-sm text-neutral-400">MP4, MOV, MKV or WebM, up to 2 GB</p>
+        <Button className="mt-8" onClick={() => input.current?.click()}>Choose video</Button>
+        <input
+          ref={input}
+          type="file"
+          accept="video/*,.mkv"
+          aria-label="Video file"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';                 // so the same file can be chosen again
+            if (file) start(file);
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
+function Progress() {
+  const { session } = useAuth();
+  const { state, pause, resume, reset } = useUpload();
+  const [watching, setWatching] = useState(false);
+  const { phase } = state;
+  const percent = state.size ? Math.min(100, Math.floor((state.sent / state.size) * 100)) : 0;
+  const step = stepOf[phase];
+  const uploading = phase === 'uploading' || phase === 'paused';
+
+  return (
+    <div className="border border-neutral-800 p-6 sm:p-8">
+      <ol className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+        {STEPS.map((name, i) => (
+          <li key={name} aria-current={i === step ? 'step' : undefined} className={i === step ? 'text-white' : 'text-neutral-500'}>
+            {i < step || phase === 'ready' ? '✓' : i === step ? '●' : '○'} {name}
+          </li>
+        ))}
+      </ol>
+
+      <p className="mt-8 break-all text-lg font-medium">{state.fileName}</p>
+      <p className="mt-1 text-sm text-neutral-400">{formatBytes(state.size)}</p>
+
+      {uploading && (
+        <>
+          <div role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mt-6 h-2 bg-neutral-800">
+            <div className="h-full bg-white transition-[width]" style={{ width: `${percent}%` }} />
+          </div>
+          <p className="mt-3 flex flex-wrap justify-between gap-x-4 text-sm tabular-nums text-neutral-400">
+            <span>{percent}% · {formatBytes(state.sent)} of {formatBytes(state.size)}</span>
+            <span>
+              {phase === 'paused' ? 'Paused' : state.speed > 0 && `${formatBytes(state.speed)}/s · ${timeLeft((state.size - state.sent) / state.speed)}`}
+            </span>
+          </p>
+          {state.error && <div className="mt-6"><ErrorText message={`${state.error}. Your progress is saved: click Resume to continue.`} /></div>}
+          <div className="mt-6 flex gap-3">
+            {phase === 'uploading' ? <Button variant="outline" onClick={pause}>Pause</Button> : <Button onClick={resume}>Resume</Button>}
+            <Button variant="ghost" onClick={() => { if (confirm('Cancel this upload?')) reset(); }}>Cancel</Button>
+          </div>
+        </>
+      )}
+
+      {phase === 'processing' && (
+        <div className="mt-6" role="status">
+          <div className="h-2 animate-pulse bg-neutral-500" />
+          <p className="mt-3 text-sm text-neutral-400">
+            Upload finished. Now creating the video qualities. You can leave this page: the video will appear in{' '}
+            <Link to="/videos" className="text-white underline underline-offset-4">Videos</Link>.
+          </p>
+        </div>
+      )}
+
+      {phase === 'ready' && (
+        <div className="mt-6" role="status">
+          <p className="text-sm text-neutral-300">Ready to watch in {state.qualities.join(', ')}.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Button onClick={() => setWatching(true)}>Watch video</Button>
+            <Button variant="outline" onClick={reset}>Upload another</Button>
+          </div>
+        </div>
+      )}
+
+      {phase === 'failed' && (
+        <div className="mt-6">
+          <ErrorText message={`This video could not be processed: ${state.error}`} />
+          <Button onClick={reset}>Choose another video</Button>
+        </div>
+      )}
+
+      {watching && (
+        <VideoModal
+          video={{ cloud: session?.cloudName ?? '', publicId: state.publicId, title: state.fileName }}
+          onClose={() => setWatching(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+export function Upload() {
+  const { state } = useUpload();
+  return (
+    <>
+      <PageHeader
+        title="Upload"
+        description="Add a video to your cloud."
+        action={<Link to="/videos" className={linkButtonOutline}>All videos</Link>}
+      />
+      {state.phase === 'idle' ? <DropZone /> : <Progress />}
+    </>
+  );
+}

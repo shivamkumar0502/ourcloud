@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Kafka } from 'kafkajs';
 import { connectDb, Video } from './db.js';
 import { redis } from './cluster.js';
-import { probe, planRenditions, encodeRendition, makeThumbnail } from './ffmpeg.js';
+import { VideoError, probe, planRenditions, encodeRendition, makeThumbnail } from './ffmpeg.js';
 import { measureRendition, codecsFor, buildMasterPlaylist } from './hls.js';
 import { downloadOriginal, storeFile, storePart, deleteChunks } from './storage.js';
 import { SEGMENTS_PER_PART } from '../shared/settings.js';
@@ -93,7 +93,8 @@ async function processVideo({ cloudName, publicId }) {
     await deleteChunks(video);
   } catch (error) {
     log(`${publicId}: FAILED: ${error.message}`);
-    await Video.updateOne({ _id: video._id, status: 'PROCESSING' }, { status: 'FAILED', error: error.message });
+    const message = error instanceof VideoError ? error.message : 'Something went wrong on our side. Please upload it again';
+    await Video.updateOne({ _id: video._id, status: 'PROCESSING' }, { status: 'FAILED', error: message });
   } finally {
     await fs.rm(workDir, { recursive: true, force: true });
   }

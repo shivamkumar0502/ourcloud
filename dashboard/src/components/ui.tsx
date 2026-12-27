@@ -28,6 +28,10 @@ export function Button({ variant = 'solid', className = '', ...props }: ButtonPr
   );
 }
 
+// A link that looks like a button (use it with <Link>)
+export const linkButton = 'inline-block px-4 py-2 text-sm font-medium transition bg-white text-black hover:bg-neutral-300';
+export const linkButtonOutline = 'inline-block px-4 py-2 text-sm font-medium transition border border-neutral-700 hover:border-white';
+
 // ---------- Input with a label and an optional hint ----------
 type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode };
 
@@ -51,7 +55,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="mb-10 flex items-end justify-between gap-6 border-b border-neutral-800 pb-6">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-6 border-b border-neutral-800 pb-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-2 text-sm text-neutral-500">{description}</p>}
@@ -63,11 +67,11 @@ export function PageHeader({ title, description, action }: { title: string; desc
 
 export function ErrorText({ message }: { message: string }) {
   if (!message) return null;
-  return <p className="border border-white px-3 py-2 text-sm">⚠ {message}</p>;
+  return <p role="alert" className="mb-6 border border-white px-3 py-2 text-sm">⚠ {message}</p>;
 }
 
 // ---------- Copy to clipboard ----------
-export function CopyButton({ text }: { text: string }) {
+export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -79,7 +83,7 @@ export function CopyButton({ text }: { text: string }) {
         setTimeout(() => setCopied(false), 1500);
       }}
     >
-      {copied ? 'Copied ✓' : 'Copy'}
+      {copied ? 'Copied ✓' : label}
     </button>
   );
 }
@@ -115,7 +119,7 @@ export function StatusBadge({ status }: { status: VideoStatus }) {
     PROCESSING: 'border-neutral-500 text-neutral-200',
     UPLOADED: 'border-neutral-700 text-neutral-400',
     UPLOADING: 'border-neutral-700 text-neutral-400',
-    FAILED: 'border-dashed border-white text-white line-through',
+    FAILED: 'border-dashed border-white text-white',
   };
   const busy = status === 'PROCESSING' || status === 'UPLOADED' || status === 'UPLOADING';
   return (
@@ -139,7 +143,7 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
             <span className="text-neutral-600">Stream everywhere.</span>
           </p>
           <p className="mt-6 max-w-sm text-sm text-neutral-500">
-            Chunked uploads, HLS in three qualities, erasure-coded storage across three zones. Built from scratch.
+            Chunked uploads, HLS in up to four qualities, erasure-coded storage across three zones. Built from scratch.
           </p>
         </div>
         <p className="font-mono text-xs text-neutral-700">9 nodes · 3 zones · 5+4</p>

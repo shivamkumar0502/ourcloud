@@ -22,6 +22,7 @@ export function defineModels(mongoose) {
   const videoSchema = new Schema({
     cloudName: { type: String, required: true },
     publicId: { type: String, required: true },
+    title: String,                       // the original file name (dashboard uploads)
     status: { type: String, enum: ['UPLOADING', 'UPLOADED', 'PROCESSING', 'READY', 'FAILED'], default: 'UPLOADING' },
     totalSize: Number,
     chunkSize: Number,

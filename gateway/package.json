@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/bugs.test.js",
+    "test": "node --test tests/bugs.test.js tests/dashboard-upload.test.js",
     "dev": "node --watch --env-file=.env index.js"
   },
   "keywords": [],

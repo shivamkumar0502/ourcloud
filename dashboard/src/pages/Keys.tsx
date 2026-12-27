@@ -97,7 +97,8 @@ export function Keys() {
       </Card>
 
       {/* List */}
-      <div className="mt-10 border border-neutral-800">
+      <div className="mt-10 overflow-x-auto border border-neutral-800">
+        <div className="min-w-[720px]">
         <div className="grid grid-cols-[1fr_90px_90px_120px_80px] gap-4 border-b border-neutral-800 px-5 py-3 text-xs uppercase tracking-widest text-neutral-500">
           <span>Key</span>
           <span>Role</span>
@@ -135,6 +136,7 @@ export function Keys() {
             </div>
           );
         })}
+        </div>
       </div>
     </>
   );

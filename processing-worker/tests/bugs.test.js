@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { run, probe, planRenditions, encodeRendition } from '../ffmpeg.js';
+import { run, probe, planRenditions, encodeRendition, makeThumbnail } from '../ffmpeg.js';
 import { codecsFor } from '../hls.js';
 
 let dir;
@@ -52,4 +52,21 @@ test('the playlist gets the real H.264 level', async () => {
   const source = await probe(file);
   const out = await encode(file, planRenditions(source).at(-1), source);
   assert.equal(await codecsFor(out, false), 'avc1.4d4028');   // 28 hex = level 4.0
+});
+
+test('the thumbnail skips a black intro', async () => {
+  const file = path.join(dir, 'intro.mp4');
+  await run('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=black:s=640x360:r=30:d=2', '-f', 'lavfi', '-i', 'color=white:s=640x360:r=30:d=20',
+    '-filter_complex', 'concat=n=2', '-preset', 'ultrafast', file]);
+  const image = path.join(dir, 'thumb.jpg');
+  await makeThumbnail(file, image, await probe(file));
+  const raw = path.join(dir, 'thumb.gray');
+  await run('ffmpeg', ['-y', '-i', image, '-vf', 'scale=1:1', '-pix_fmt', 'gray', '-f', 'rawvideo', raw]);
+  assert.ok((await fs.readFile(raw))[0] > 200, 'the picture should be white, not black');
+});
+
+test('errors shown to people never contain server paths', async () => {
+  const file = path.join(dir, 'broken.mp4');
+  await fs.writeFile(file, 'not a video');
+  await assert.rejects(probe(file), { message: 'This file is damaged or is not a video' });
 });
