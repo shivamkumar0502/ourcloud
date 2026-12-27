@@ -8,7 +8,8 @@ import { measureRendition, codecsFor, buildMasterPlaylist } from './hls.js';
 import { downloadOriginal, storeFile, storePart, deleteChunks } from './storage.js';
 import { SEGMENTS_PER_PART } from '../shared/settings.js';
 
-const WORK_DIR = path.resolve(process.env.WORK_DIR || './work');
+// One folder per process, so two workers can never delete each other's files
+const WORK_DIR = path.resolve(process.env.WORK_DIR || './work', String(process.pid));
 const WORKER_ID = process.env.WORKER_ID || 'worker-1';
 const PART_SCHEME = process.env.PART_SCHEME || 'ec';   // "replica" (Module 8) or "ec" (Module 10)
 const log = (msg) => console.log(`[${WORKER_ID}] ${msg}`);
@@ -21,6 +22,8 @@ async function requestCheck(key) {
   const first = await redis.set(`check:${key}`, '1', { NX: true, EX: 60 }).catch(() => null);
   if (first) await producer.send({ topic: 'blob.check', messages: [{ key, value: JSON.stringify({ key }) }] }).catch(() => {});
 }
+
+let stopping = false;   // true after Ctrl+C
 
 const segmentNumber = (file) => Number(file.match(/\d+/)[0]);
 
@@ -92,6 +95,8 @@ async function processVideo({ cloudName, publicId }) {
     // 7. Delete the original chunks, on every node
     await deleteChunks(video);
   } catch (error) {
+    // Stopped in the middle: the video is fine. Don't mark it FAILED, the next worker does it again.
+    if (stopping) throw error;
     log(`${publicId}: FAILED: ${error.message}`);
     const message = error instanceof VideoError ? error.message : 'Something went wrong on our side. Please upload it again';
     await Video.updateOne({ _id: video._id, status: 'PROCESSING' }, { status: 'FAILED', error: message });
@@ -100,12 +105,26 @@ async function processVideo({ cloudName, publicId }) {
   }
 }
 
+// Say goodbye to Kafka. Without this, Kafka waits up to 60 seconds for the old worker
+// before it gives any video to the next one.
+async function stop() {
+  if (stopping) return;
+  stopping = true;
+  setTimeout(() => process.exit(0), 5000);
+  await consumer?.disconnect().catch(() => {});
+  await fs.rm(WORK_DIR, { recursive: true, force: true }).catch(() => {});
+  process.exit(0);
+}
+let consumer;
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
+
 // ---------- Start ----------
 await connectDb();
 await redis.connect();
 await producer.connect();
 
-const consumer = kafka.consumer({ groupId: 'processing-workers', sessionTimeout: 60000 });
+consumer = kafka.consumer({ groupId: 'processing-workers', sessionTimeout: 60000 });
 await consumer.connect();
 await consumer.subscribe({ topic: 'video.uploaded', fromBeginning: true });
 log(`waiting for videos... (parts stored as: ${PART_SCHEME})`);
