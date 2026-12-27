@@ -4,6 +4,7 @@ import { connectRedis } from './cluster.js';
 import { connectKafka } from './kafka.js';
 import { accountsRouter } from './routes/accounts.js';
 import { uploadsRouter } from './routes/uploads.js';
+import { emailRouter } from './routes/email.js';
 import { playRouter } from './routes/play.js';
 import { startCleanupJob } from './cleanup.js';
 
@@ -12,11 +13,14 @@ await connectRedis();
 await connectKafka();
 
 const app = express();
+// How many proxies (nginx, load balancer) stand in front of us. Needed to see the visitor's real IP address.
+app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
 
 // Upload routes FIRST: chunks must arrive as a raw stream, before any JSON parser.
 app.use(uploadsRouter);
 app.use(playRouter);
 app.use(accountsRouter);
+app.use(emailRouter);
 
 startCleanupJob();
 

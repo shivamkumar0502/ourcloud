@@ -92,11 +92,11 @@ test('a signed upload updates "last used" of the key', async () => {
 
 test('a database error in the cleanup job does not crash the Gateway', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
-  const find = t.mock.method(Video, 'find', async () => { throw new Error('MongoDB is down'); });
+  const find = t.mock.method(Video, 'find', () => { throw new Error('MongoDB is down'); });
   startCleanupJob();
   t.mock.timers.tick(60 * 1000);
   await new Promise((resolve) => setImmediate(resolve));   // an unhandled rejection would fail this test
-  assert.equal(find.mock.callCount(), 2);   // cleanup + requeue
+  assert.equal(find.mock.callCount(), 3);   // cleanup, requeue, unfinished deletes
 });
 
 test('a video stuck on UPLOADED is queued again', async (t) => {

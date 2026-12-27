@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/bugs.test.js tests/dashboard-upload.test.js",
+    "test": "node --test tests/bugs.test.js tests/dashboard-upload.test.js tests/delete-and-limits.test.js tests/private-quota-email.test.js",
     "dev": "node --watch --env-file=.env index.js"
   },
   "keywords": [],
@@ -16,6 +16,7 @@
     "jsonwebtoken": "^9.0.3",
     "kafkajs": "^2.2.4",
     "mongoose": "^9.13.1",
+    "nodemailer": "^11.4.1",
     "redis": "^6.4.0"
   }
 }

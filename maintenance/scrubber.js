@@ -8,7 +8,7 @@ export function startScrubber({ requestCheck, log }) {
 
   const scrubOne = async () => {
     const cutoff = new Date(Date.now() - everyMinutes * 60 * 1000);
-    const blob = await Blob.findOne({ $or: [{ lastCheckedAt: null }, { lastCheckedAt: { $lt: cutoff } }] })
+    const blob = await Blob.findOne({ deleting: { $ne: true }, $or: [{ lastCheckedAt: null }, { lastCheckedAt: { $lt: cutoff } }] })
       .sort({ lastCheckedAt: 1 })
       .select('key')
       .lean();

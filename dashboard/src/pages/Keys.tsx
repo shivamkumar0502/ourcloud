@@ -7,8 +7,8 @@ import { Button, Card, CodeBlock, CopyButton, ErrorText, PageHeader, SecretLine 
 
 const ROLES: { role: Role; title: string; text: string }[] = [
   { role: 'upload', title: 'Upload', text: 'Sign upload URLs. What your app server needs.' },
-  { role: 'read', title: 'Read', text: 'Read-only access to your files.' },
-  { role: 'admin', title: 'Admin', text: 'Upload and read. Keep it on trusted machines.' },
+  { role: 'read', title: 'Read', text: 'Sign links to watch private videos.' },
+  { role: 'admin', title: 'Admin', text: 'Uploads and private videos. Keep it on trusted machines.' },
 ];
 
 export function Keys() {

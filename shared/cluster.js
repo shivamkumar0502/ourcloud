@@ -51,8 +51,9 @@ export function createCluster({ redis, internalToken }) {
   }
 
   async function remove(nodeId, key) {
-    await fetch(pieceUrl(nodeId, key), { method: 'DELETE', headers: { 'x-internal-token': internalToken } })
-      .catch(() => {});
+    const options = { method: 'DELETE', headers: { 'x-internal-token': internalToken }, signal: AbortSignal.timeout(10000) };
+    const response = await fetch(pieceUrl(nodeId, key), options).catch(() => null);
+    return response?.status === 204 || response?.status === 404;   // true = the file is not there any more
   }
 
   // ---------- Replication (Module 8): send the same bytes to several nodes ----------

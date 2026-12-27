@@ -1,6 +1,7 @@
 import { Video, Blob } from './db.js';
 import { cluster } from './cluster.js';
 import { publish } from './kafka.js';
+import { finishDelete } from './deleteVideo.js';
 
 // Uploads nobody has touched for a while are abandoned: delete their chunks (on every node) and records.
 export function startCleanupJob() {
@@ -15,6 +16,11 @@ export function startCleanupJob() {
       await Video.updateOne({ _id: video._id, status: 'UPLOADED' }, { updatedAt: new Date() });   // wait 5 more minutes
       console.log(`Queued again: ${video.cloudName}/${video.publicId}`);
     }
+  };
+
+  // Deleted videos whose files are not all gone yet (a node was away, or the Gateway restarted)
+  const finishDeletes = async () => {
+    for (const video of await Video.find({ status: 'DELETING' }).limit(100)) await finishDelete(video);
   };
 
   const clean = async () => {
@@ -35,4 +41,5 @@ export function startCleanupJob() {
   // A database hiccup must not crash the Gateway: log it and try again next minute
   setInterval(() => clean().catch((error) => console.log(`Cleanup failed: ${error.message}`)), 60 * 1000);
   setInterval(() => requeue().catch((error) => console.log(`Requeue failed: ${error.message}`)), 60 * 1000);
+  setInterval(() => finishDeletes().catch((error) => console.log(`Delete failed: ${error.message}`)), 60 * 1000);
 }

@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { Video, Blob } from '../db.js';
 import { cluster } from '../cluster.js';
+import { checkPlayToken } from '../playToken.js';
 import { requestCheck } from '../kafka.js';
 import { decode } from '../../shared/erasure.js';
 import { EC_DATA, SEGMENTS_PER_PART } from '../../shared/settings.js';
@@ -88,12 +89,21 @@ async function readEcSegment(blob, seg) {
 // ---------- PUBLIC playback: /play/aman-app/vid_1/master.m3u8, .../720p/seg3.ts ----------
 playRouter.get('/play/:cloud/:publicId/*file', async (req, res) => {
   const { cloud, publicId } = req.params;
-  const target = resolve(cloud, publicId, req.params.file.join('/'));
+  // Private videos: /play/<cloud>/<video>/s/<token>/master.m3u8
+  const signed = req.params.file[0] === 's';
+  const token = signed ? req.params.file[1] : '';
+  const target = resolve(cloud, publicId, (signed ? req.params.file.slice(2) : req.params.file).join('/'));
   if (!target) return res.status(404).json({ error: 'Not found' });
 
   // Only READY videos can be watched (nobody sees half-processed files)
-  const video = await Video.exists({ cloudName: cloud, publicId, status: 'READY' });
+  const video = await Video.findOne({ cloudName: cloud, publicId, status: 'READY' }).select('visibility').lean();
   if (!video) return res.status(404).json({ error: 'Video not found or not ready' });
+
+  const isPrivate = video.visibility === 'private';
+  if (isPrivate) {
+    const problem = await checkPlayToken(token, cloud, publicId);
+    if (problem) return res.status(403).set('Cache-Control', 'no-store').json({ error: problem });
+  }
 
   const blob = await Blob.findOne({ key: target.key }).lean();
   if (!blob) return res.status(404).json({ error: 'Not found' });
@@ -117,7 +127,8 @@ playRouter.get('/play/:cloud/:publicId/*file', async (req, res) => {
     'Content-Type': target.type,
     'Content-Length': bytes.length,
     // Segments never change → cache for a year. Playlists → short.
-    'Cache-Control': target.type === M3U8 ? 'public, max-age=60' : 'public, max-age=31536000, immutable',
+    // "private": the viewer's own browser may keep it, a shared cache (CDN) may not.
+    'Cache-Control': `${isPrivate ? 'private' : 'public'}, ${target.type === M3U8 ? 'max-age=60' : 'max-age=31536000, immutable'}`,
   });
   res.end(bytes);
 });

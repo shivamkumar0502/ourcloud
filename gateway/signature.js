@@ -6,13 +6,16 @@ const SAFE_ID = /^[a-zA-Z0-9_-]{1,100}$/;
 
 // Checks a signed upload URL. Returns { error, status } if it's bad, or { ok: true } if it's good.
 export async function checkUploadSignature(query) {
-  const { cloud, public_id, api_key, max_bytes, expires, signature } = query;
+  const { cloud, public_id, api_key, max_bytes, expires, signature, visibility } = query;
 
   if (!cloud || !public_id || !api_key || !max_bytes || !expires || !signature) {
     return { status: 400, error: 'This upload URL is incomplete' };
   }
   if (!SAFE_ID.test(public_id)) {
     return { status: 400, error: 'Invalid public_id' };
+  }
+  if (visibility !== undefined && !['public', 'private'].includes(visibility)) {
+    return { status: 400, error: 'visibility must be public or private' };
   }
   if (Date.now() / 1000 > Number(expires)) {
     return { status: 401, error: 'This upload URL has expired' };
@@ -27,7 +30,7 @@ export async function checkUploadSignature(query) {
   }
 
   const expected = createSignature(
-    { action: 'upload', cloud, public_id, api_key, max_bytes, expires },
+    { action: 'upload', cloud, public_id, api_key, max_bytes, expires, ...(visibility && { visibility }) },
     decrypt(key.secretEncrypted),
   );
   if (!safeEqual(signature, expected)) {

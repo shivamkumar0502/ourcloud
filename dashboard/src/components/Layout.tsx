@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { api } from '../api';
+import type { Me } from '../api';
 import { useAuth } from '../auth';
 import { useUpload } from '../upload';
 import { Logo } from './ui';
@@ -41,6 +44,24 @@ function UploadStatus() {
   );
 }
 
+// Shown until the email address is confirmed: without it, a forgotten password cannot be reset
+function VerifyBanner() {
+  const [email, setEmail] = useState('');
+  const [note, setNote] = useState('');
+  useEffect(() => { api<Me>('/accounts/me').then((me) => setEmail(me.emailVerified ? '' : me.email)).catch(() => {}); }, []);
+  if (!email) return null;
+
+  const send = () => api('/accounts/resend-verification', { method: 'POST' })
+    .then(() => setNote('Sent. Open the link in the email.'))
+    .catch((err) => setNote(err.message));
+  return (
+    <div className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border border-neutral-700 px-4 py-3 text-sm">
+      <p><span className="break-all font-medium">{email}</span> is not confirmed yet. If it is wrong, a password reset cannot reach you.</p>
+      {note ? <p role="status" className="text-neutral-400">{note}</p> : <button onClick={send} className="underline underline-offset-4">Send the link</button>}
+    </div>
+  );
+}
+
 export function Layout() {
   const { session, logout } = useAuth();
 
@@ -77,6 +98,7 @@ export function Layout() {
 
       <main className="min-w-0 flex-1 px-4 py-8 md:px-10 md:py-12">
         <div className="mx-auto max-w-5xl">
+          <VerifyBanner />
           <Outlet />
         </div>
       </main>

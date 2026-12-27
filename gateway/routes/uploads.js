@@ -8,6 +8,8 @@ import { publish, requestCheck } from '../kafka.js';
 import { waitForQuorum } from '../../shared/cluster.js';
 import { pickReplicaNodes } from '../../shared/placement.js';
 import { WRITE_QUORUM } from '../../shared/settings.js';
+import { StorageFullError, storageOf } from '../storage.js';
+import { hit, tooMany } from '../rateLimit.js';
 
 export const uploadsRouter = express.Router();
 
@@ -38,7 +40,7 @@ async function loadUpload(req, res) {
   const token = req.headers['x-upload-token'] || '';
 
   // Same answer for "no such upload" and "wrong token": don't reveal which uploads exist
-  if (!video || !safeEqual(sha256(token), video.uploadTokenHash)) {
+  if (!video || video.status === 'DELETING' || !safeEqual(sha256(token), video.uploadTokenHash)) {
     res.status(401).json({ error: 'Unknown upload or wrong upload token' });
     return null;
   }
@@ -53,21 +55,31 @@ function missingChunks(video) {
   return missing;
 }
 
+// New uploads per cloud and hour, from the dashboard and from customers' apps together
+export const uploadLimit = (cloudName) => hit('upload', cloudName, Number(process.env.UPLOADS_PER_HOUR || 100), 3600);
+
 // Creates the upload record and its secret token.
 // Used by START (signed URL, for customers' apps) and by the dashboard (logged-in person).
-export async function createUpload({ cloudName, publicId, totalSize, title }) {
+export async function createUpload({ cloudName, publicId, totalSize, title, visibility = 'public' }) {
   const uploadToken = crypto.randomBytes(32).toString('base64url');
   const totalChunks = Math.ceil(totalSize / CHUNK_SIZE);
   await Video.create({
     cloudName,
     publicId,
     title,
+    visibility,
     totalSize,
     chunkSize: CHUNK_SIZE,
     totalChunks,
     uploadTokenHash: sha256(uploadToken),
     lastActivityAt: new Date(),
   });
+  // Check AFTER creating: then two uploads that start at the same moment see each other
+  const storage = await storageOf(cloudName);
+  if (storage.used > storage.limit) {
+    await Video.deleteOne({ cloudName, publicId, uploadTokenHash: sha256(uploadToken) });
+    throw new StorageFullError({ ...storage, used: storage.used - totalSize });
+  }
   return { cloudName, publicId, uploadToken, chunkSize: CHUNK_SIZE, totalChunks };
 }
 
@@ -82,9 +94,13 @@ uploadsRouter.post('/uploads/start', express.json(), async (req, res) => {
     return res.status(413).json({ error: `File is ${totalSize} bytes, this URL allows at most ${req.query.max_bytes}` });
   }
 
+  const wait = await uploadLimit(req.query.cloud);
+  if (wait) return tooMany(res, wait);
+
   try {
-    res.status(201).json(await createUpload({ cloudName: req.query.cloud, publicId: req.query.public_id, totalSize }));
+    res.status(201).json(await createUpload({ cloudName: req.query.cloud, publicId: req.query.public_id, totalSize, visibility: req.query.visibility }));
   } catch (error) {
+    if (error instanceof StorageFullError) return res.status(error.status).json({ error: error.message });
     if (error.code === 11000) return res.status(409).json({ error: 'This upload was already started' });
     throw error;
   }

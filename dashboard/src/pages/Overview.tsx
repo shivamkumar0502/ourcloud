@@ -33,7 +33,7 @@ export function Overview() {
   const stats = [
     { label: 'Videos ready', value: count('READY') },
     { label: 'In progress', value: count('UPLOADING', 'UPLOADED', 'PROCESSING') },
-    { label: 'Uploaded', value: formatBytes(videos.reduce((sum, v) => sum + (v.size ?? 0), 0)) },
+    { label: 'Private', value: videos.filter((v) => v.visibility === 'private').length },
     { label: 'Active API keys', value: keys.filter((k) => k.status === 'active').length },
   ];
 
@@ -64,6 +64,18 @@ export function Overview() {
           </div>
         ))}
       </div>
+
+      {me && (
+        <div className="mt-6">
+          <p className="flex justify-between text-sm">
+            <span>Storage</span>
+            <span className="tabular-nums text-neutral-400">{formatBytes(me.storage.used) === '—' ? '0 B' : formatBytes(me.storage.used)} of {formatBytes(me.storage.limit)}</span>
+          </p>
+          <div role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={me.storage.limit} aria-valuenow={me.storage.used} className="mt-2 h-1.5 bg-neutral-800">
+            <div className="h-full bg-white" style={{ width: `${Math.min(100, (me.storage.used / me.storage.limit) * 100)}%` }} />
+          </div>
+        </div>
+      )}
 
       {failed > 0 && (
         <p className="mt-4 text-sm">

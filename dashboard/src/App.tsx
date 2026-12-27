@@ -9,6 +9,7 @@ import { Overview } from './pages/Overview';
 import { Keys } from './pages/Keys';
 import { Videos } from './pages/Videos';
 import { Upload } from './pages/Upload';
+import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/EmailLinks';
 import { UploadProvider } from './upload';
 
 const Home = lazy(() => import('./home/Home'));   // the public page: people inside the dashboard never download it
@@ -31,6 +32,10 @@ export function App() {
       <Route path="/" element={<Suspense fallback={null}><Home /></Suspense>} />
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
+
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
 
       <Route element={<RequireLogin><UploadProvider><Layout /></UploadProvider></RequireLogin>}>
         <Route path="/dashboard" element={<Overview />} />

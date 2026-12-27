@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import { playUrl, publicLink } from '../api';
+import { playUrl, shareLink } from '../api';
+import type { Playable } from '../api';
 import { CopyButton } from './ui';
 
 const Player = lazy(() => import('./Player'));   // the player is big: load it only when somebody watches
 
-export type Watch = { cloud: string; publicId: string; title?: string };
+export type Watch = Playable & { title?: string };
 
 export function VideoModal({ video, onClose }: { video: Watch; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -31,10 +32,10 @@ export function VideoModal({ video, onClose }: { video: Watch; onClose: () => vo
           <button onClick={onClose} className="shrink-0 text-sm text-neutral-400 transition hover:text-white">Close ✕</button>
         </div>
         <Suspense fallback={<div className="aspect-video w-full bg-neutral-950" />}>
-          <Player src={playUrl(video.cloud, video.publicId, 'master.m3u8')} />
+          <Player src={playUrl(video, 'master.m3u8')} />
         </Suspense>
         <div className="mt-4 border-t border-neutral-800 pt-4">
-          <CopyButton label="Copy video link" text={publicLink(video.cloud, video.publicId)} />
+          <CopyButton label={video.playToken ? 'Copy 6-hour link' : 'Copy video link'} text={shareLink(video)} />
         </div>
       </div>
     </dialog>

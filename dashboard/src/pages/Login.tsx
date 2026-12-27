@@ -40,6 +40,9 @@ export function Login() {
           Create one
         </Link>
       </p>
+      <p className="mt-3 text-sm">
+        <Link to="/forgot-password" className="text-neutral-400 underline underline-offset-4 hover:text-white">Forgot your password?</Link>
+      </p>
     </AuthShell>
   );
 }
