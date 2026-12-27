@@ -3,11 +3,17 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react
 import type { VideoStatus } from '../api';
 
 // ---------- Logo ----------
+// A play button cut into nine equal pieces. The five white ones are enough to play a video:
+// exactly how ourcloud stores it. The files for other uses are in /brand.
 export function Logo() {
   return (
-    <div className="font-mono text-lg font-bold tracking-tight">
-      ourcloud<span className="animate-pulse text-neutral-600">_</span>
-    </div>
+    <span className="inline-flex items-center gap-2.5">
+      <svg viewBox="0 0 52 60" className="h-6 w-auto" aria-hidden="true">
+        <path fill="currentColor" d="M0.95 1.65L0.95 18.35L15.42 10.00ZM0.95 21.65L0.95 38.35L15.42 30.00ZM0.95 41.65L0.95 58.35L15.42 50.00ZM16.37 11.65L16.37 28.35L1.90 20.00ZM16.37 31.65L16.37 48.35L1.90 40.00Z" />
+        <path fill="currentColor" opacity=".5" d="M18.27 11.65L18.27 28.35L32.74 20.00ZM18.27 31.65L18.27 48.35L32.74 40.00ZM33.69 21.65L33.69 38.35L19.22 30.00ZM35.59 21.65L35.59 38.35L50.06 30.00Z" />
+      </svg>
+      <span className="text-xl font-[680] leading-none tracking-tight [font-stretch:116%]">ourcloud</span>
+    </span>
   );
 }
 

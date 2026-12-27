@@ -1,4 +1,7 @@
-# ourcloud
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/logo-white.svg">
+  <img src="brand/logo-black.svg" alt="ourcloud" width="280">
+</picture>
 
 Video hosting: chunked uploads, HLS in several qualities, erasure-coded storage.
 
