@@ -1,13 +1,14 @@
 import express from 'express';
-import { Account, ApiKey, Video } from '../db.js';
+import { Account, ApiKey, Member, Video } from '../db.js';
 import { hashPassword, verifyPassword, encrypt, newApiKey, newApiSecret } from '../crypto.js';
-import { createLoginToken, requireLogin } from '../session.js';
+import { createLoginToken, requireAdmin, requireLogin } from '../session.js';
 import { createUpload, uploadLimit } from './uploads.js';
 import { byEmail, startVerification } from './email.js';
 import { mailEnabled } from '../mail.js';
 import { planOf } from '../plans.js';
 import { streamingOf } from '../usage.js';
 import { FileTooBigError, StorageFullError, storageOf } from '../storage.js';
+import { queueEvent } from '../webhooks.js';
 import { findFolder } from '../folders.js';
 import { finishDelete, markDeleted } from '../deleteVideo.js';
 import { clientIp, forgive, hit, rateLimit, tooMany } from '../rateLimit.js';
@@ -28,6 +29,8 @@ accountsRouter.post('/accounts/signup', rateLimit('signup', { max: 10, seconds: 
   if (!/^[a-z0-9-]{3,30}$/.test(cloudName ?? '')) {
     return res.status(400).json({ error: 'cloudName: 3-30 characters, lowercase letters, numbers and -' });
   }
+
+  if (await Member.exists({ email: email.trim().toLowerCase() })) return res.status(409).json({ error: 'cloudName or email already taken' });
 
   let account;
   try {
@@ -56,7 +59,7 @@ accountsRouter.post('/accounts/login', async (req, res) => {
   const wait = await hit('login', who, 10, LOGIN_WINDOW) || await hit('login-ip', ip, 50, LOGIN_WINDOW);
   if (wait) return tooMany(res, wait);
 
-  const account = await Account.findOne(byEmail(email));
+  const account = await Account.findOne(byEmail(email)) ?? await Member.findOne(byEmail(email));
 
   // Same message for "no such email" and "wrong password":
   // don't tell an attacker which emails exist.
@@ -81,8 +84,9 @@ async function countVideos(cloudName) {
 accountsRouter.get('/accounts/me', requireLogin, async (req, res) => {
   res.json({
     cloudName: req.account.cloudName,
-    email: req.account.email,
-    emailVerified: Boolean(req.account.emailVerifiedAt),
+    email: req.person.email,
+    role: req.role,
+    emailVerified: req.role !== 'owner' || Boolean(req.account.emailVerifiedAt),   // members came through a link in their mail
     plan: planOf(req.account),
     storage: await storageOf(req.cloudName),
     streaming: await streamingOf(req.account),
@@ -92,7 +96,7 @@ accountsRouter.get('/accounts/me', requireLogin, async (req, res) => {
 
 // LOG OUT EVERYWHERE: every token issued before now stops working
 accountsRouter.post('/accounts/logout-all', requireLogin, async (req, res) => {
-  await Account.updateOne({ _id: req.account._id }, { $inc: { tokenVersion: 1 } });
+  await (req.role === 'owner' ? Account : Member).updateOne({ _id: req.person._id }, { $inc: { tokenVersion: 1 } });
   res.json({ message: 'Logged out on all devices' });
 });
 
@@ -115,7 +119,7 @@ async function createKey(cloudName, role) {
 }
 
 // CREATE a key
-accountsRouter.post('/keys', requireLogin, requireVerified, rateLimit('keys', { max: 30, seconds: 3600, by: (req) => req.cloudName }), async (req, res) => {
+accountsRouter.post('/keys', requireAdmin, requireVerified, rateLimit('keys', { max: 30, seconds: 3600, by: (req) => req.cloudName }), async (req, res) => {
   const role = req.body?.role;
   if (!['admin', 'upload', 'read'].includes(role)) {
     return res.status(400).json({ error: 'role must be admin, upload or read' });
@@ -124,14 +128,14 @@ accountsRouter.post('/keys', requireLogin, requireVerified, rateLimit('keys', { 
 });
 
 // LIST keys (never shows secrets)
-accountsRouter.get('/keys', requireLogin, async (req, res) => {
+accountsRouter.get('/keys', requireAdmin, async (req, res) => {
   const keys = await ApiKey.find({ cloudName: req.cloudName })
     .select('apiKey role status lastUsedAt createdAt -_id');
   res.json(keys);
 });
 
 // REVOKE a key
-accountsRouter.delete('/keys/:apiKey', requireLogin, async (req, res) => {
+accountsRouter.delete('/keys/:apiKey', requireAdmin, async (req, res) => {
   const result = await ApiKey.updateOne(
     { apiKey: req.params.apiKey, cloudName: req.cloudName },
     { status: 'revoked' },
@@ -178,6 +182,7 @@ accountsRouter.post('/videos', requireLogin, requireVerified, async (req, res) =
 accountsRouter.delete('/videos/:publicId', requireLogin, async (req, res) => {
   const video = await markDeleted(req.cloudName, req.params.publicId);
   if (!video) return res.status(404).json({ error: 'Video not found' });
+  queueEvent(req.cloudName, 'video.deleted', { publicId: video.publicId, title: video.title });
   finishDelete(video).catch((error) => console.log(`Delete ${video.publicId}: ${error.message} (will try again)`));
   res.status(202).json({ deleted: video.publicId });
 });

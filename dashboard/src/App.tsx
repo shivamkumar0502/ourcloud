@@ -7,12 +7,14 @@ import { Login } from './pages/Login';
 import { Signup } from './pages/Signup';
 import { Overview } from './pages/Overview';
 import { Keys } from './pages/Keys';
+import { Webhooks } from './pages/Webhooks';
+import { Team } from './pages/Team';
 import { Billing } from './pages/Billing';
 import { Videos } from './pages/Videos';
 import { VideoDetail } from './pages/VideoDetail';
 import { Embed } from './pages/Embed';
 import { Upload } from './pages/Upload';
-import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/EmailLinks';
+import { ForgotPassword, JoinTeam, ResetPassword, VerifyEmail } from './pages/EmailLinks';
 import { UploadProvider } from './upload';
 
 const Home = lazy(() => import('./home/Home'));   // the public page: people inside the dashboard never download it
@@ -39,6 +41,7 @@ export function App() {
 
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/join" element={<JoinTeam />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
 
       <Route element={<RequireLogin><UploadProvider><Layout /></UploadProvider></RequireLogin>}>
@@ -47,6 +50,8 @@ export function App() {
         <Route path="/videos" element={<Videos />} />
         <Route path="/videos/:publicId" element={<VideoDetail />} />
         <Route path="/billing" element={<Billing />} />
+        <Route path="/webhooks" element={<Webhooks />} />
+        <Route path="/team" element={<Team />} />
         <Route path="/keys" element={<Keys />} />
       </Route>
 

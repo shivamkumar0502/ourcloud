@@ -1,6 +1,16 @@
 {
   "name": "ourcloud-sdk",
   "version": "1.0.0",
+  "description": "Upload, play and embed videos with ourcloud, from your Node.js server",
   "type": "module",
-  "main": "index.js"
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "files": ["index.js", "index.d.ts"],
+  "engines": { "node": ">=18" },
+  "keywords": ["video", "hosting", "upload", "hls", "ourcloud"],
+  "author": "Shivam Kumar",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/shivamkumar0502/ourcloud.git", "directory": "sdk" },
+  "homepage": "https://github.com/shivamkumar0502/ourcloud#readme"
 }

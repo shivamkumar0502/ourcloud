@@ -19,4 +19,6 @@ export const included = (id: PlanId) => [
   `${size(PLANS[id].storageGb)} of uploaded videos`,
   `${size(PLANS[id].streamingGb)} of streaming a month`,
   `Videos up to ${size(PLANS[id].maxUploadGb)} each`,
+  `AI subtitles for ${PLANS[id].subtitleMinutes} minutes of video a month`,
+  `${PLANS[id].members} team ${PLANS[id].members === 1 ? 'member' : 'members'} besides you`,
 ];

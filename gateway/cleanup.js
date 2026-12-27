@@ -1,4 +1,4 @@
-import { Video, Blob } from './db.js';
+import { Subtitle, Video, Blob } from './db.js';
 import { cluster } from './cluster.js';
 import { publish } from './kafka.js';
 import { finishDelete } from './deleteVideo.js';
@@ -23,6 +23,15 @@ export function startCleanupJob() {
     for (const video of await Video.find({ status: 'DELETING' }).limit(100)) await finishDelete(video);
   };
 
+  // The same for subtitles
+  const requeueSubtitles = async () => {
+    const stuck = await Subtitle.find({ status: 'QUEUED', updatedAt: { $lt: new Date(Date.now() - 5 * 60 * 1000) } });
+    for (const s of stuck) {
+      await publish('video.subtitles', s.publicId, { id: String(s._id) });
+      await Subtitle.updateOne({ _id: s._id, status: 'QUEUED' }, { updatedAt: new Date() });
+    }
+  };
+
   const clean = async () => {
     const cutoff = new Date(Date.now() - idleMinutes * 60 * 1000);
     const abandoned = await Video.find({ status: 'UPLOADING', lastActivityAt: { $lt: cutoff } });
@@ -41,5 +50,6 @@ export function startCleanupJob() {
   // A database hiccup must not crash the Gateway: log it and try again next minute
   setInterval(() => clean().catch((error) => console.log(`Cleanup failed: ${error.message}`)), 60 * 1000);
   setInterval(() => requeue().catch((error) => console.log(`Requeue failed: ${error.message}`)), 60 * 1000);
+  setInterval(() => requeueSubtitles().catch((error) => console.log(`Subtitles requeue failed: ${error.message}`)), 60 * 1000);
   setInterval(() => finishDeletes().catch((error) => console.log(`Delete failed: ${error.message}`)), 60 * 1000);
 }

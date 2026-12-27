@@ -18,7 +18,8 @@ export function Overview() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([api<Me>('/accounts/me'), api<ApiKeyRow[]>('/keys'), api<VideoPage>('/videos')])
+    api<Me>('/accounts/me')
+      .then((meData) => Promise.all([meData, meData.role === 'editor' ? [] : api<ApiKeyRow[]>('/keys'), api<VideoPage>('/videos')]))
       .then(([meData, keyData, videoData]) => {
         setMe(meData);
         setKeys(keyData);
@@ -33,7 +34,7 @@ export function Overview() {
     { label: 'Videos ready', value: me?.videos.ready },
     { label: 'In progress', value: me?.videos.inProgress },
     { label: 'Failed', value: failed },
-    { label: 'Active API keys', value: keys.filter((k) => k.status === 'active').length },
+    ...(me?.role === 'editor' ? [] : [{ label: 'Active API keys', value: keys.filter((k) => k.status === 'active').length }]),
   ];
 
   async function onLogoutEverywhere() {

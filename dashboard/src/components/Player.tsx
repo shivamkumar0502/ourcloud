@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import Hls from 'hls.js';
 import { formatDuration } from '../format';
+import { CaptionText, useCaptions } from './Captions';
 import { useWatchReport } from './watchReport';
 
 type Props = {
@@ -10,6 +11,8 @@ type Props = {
   resumeKey?: string;          // remember the position under this name
   watermark?: string;          // moves over the picture, so a leaked recording shows whose it was
   reportTo?: string;           // send watch totals here (the embed player does, the dashboard does not)
+  captions?: string;           // .../subtitles  → subtitles.json and subtitles/hi.vtt
+  captionsVersion?: number;    // changes when the owner changed the subtitles
   autoPlay?: boolean;
   fill?: boolean;              // fill the whole page (inside an iframe)
 };
@@ -27,7 +30,7 @@ const memory = {
 };
 
 // Our own controls, because the browser's fullscreen button shows only the <video> and would hide the watermark
-export default function Player({ src, poster, resumeKey, watermark, reportTo, autoPlay = false, fill = false }: Props) {
+export default function Player({ src, poster, resumeKey, watermark, reportTo, captions, captionsVersion, autoPlay = false, fill = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -48,6 +51,7 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, au
   const [error, setError] = useState('');
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
   useWatchReport(videoRef, reportTo);
+  const subtitles = useCaptions(captions, captionsVersion);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -140,7 +144,8 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, au
 
   const shown = active || !playing;
   const control = 'cursor-pointer px-2 py-1.5 text-sm text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-white';
-  const select = 'cursor-pointer bg-transparent px-1 py-1.5 text-sm text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-white [&>option]:bg-black [&>option]:text-white';
+  // On a phone everything has to fit in one row: no arrows, and long words are cut
+  const select = 'min-w-0 cursor-pointer text-ellipsis [field-sizing:content] @max-[500px]:max-w-18 @max-[500px]:appearance-none @max-[500px]:text-center bg-transparent px-1 py-1.5 text-sm text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-white [&>option]:bg-black [&>option]:text-white';
 
   return (
     <div
@@ -175,6 +180,7 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, au
         className="h-full w-full"
       />
 
+      {!error && <CaptionText cues={subtitles.cues} time={time} lang={subtitles.lang} raised={shown} />}
       {watermark && <Watermark text={watermark} ratio={ratio} />}
       {waiting && !error && <span role="status" aria-label="Loading" className="pointer-events-none absolute left-1/2 top-1/2 -ml-5 -mt-5 h-10 w-10 animate-spin rounded-full border-2 border-white/30 border-t-white" />}
       {!playing && !error && !waiting && (
@@ -207,8 +213,14 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, au
           <div className="flex items-center">
             <button type="button" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'} className={control}><Icon name={playing ? 'pause' : 'play'} /></button>
             <button type="button" onClick={mute} aria-label={muted ? 'Sound on' : 'Sound off'} className={control}><Icon name={muted ? 'muted' : 'sound'} /></button>
-            <span className="ml-1 whitespace-nowrap text-sm tabular-nums">{formatDuration(time) === '—' ? '0:00' : formatDuration(time)} / {formatDuration(duration)}</span>
+            <span className="ml-1 whitespace-nowrap text-sm tabular-nums">{formatDuration(time) === '—' ? '0:00' : formatDuration(time)}<span className="@max-[500px]:hidden"> / {formatDuration(duration)}</span></span>
             <span className="flex-1" />
+            {subtitles.tracks.length > 0 && (
+              <select aria-label="Subtitles" value={subtitles.lang} onChange={(e) => subtitles.choose(e.target.value)} className={select}>
+                <option value="">No subtitles</option>
+                {subtitles.tracks.map((t) => <option key={t.lang} value={t.lang}>{t.label}</option>)}
+              </select>
+            )}
             <select aria-label="Speed" value={speed} onChange={(e) => changeSpeed(Number(e.target.value))} className={select}>
               {SPEEDS.map((s) => <option key={s} value={s}>{s}x</option>)}
             </select>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { AuthShell, Button, ErrorText, Input } from '../components/ui';
@@ -95,6 +95,38 @@ export function VerifyEmail() {
           <Button disabled={busy} onClick={() => send('/accounts/verify-email', { token })} className="w-full py-3">{busy ? 'Confirming…' : 'Confirm email'}</Button>
         </>
       )}
+    </AuthShell>
+  );
+}
+
+export function JoinTeam() {
+  const { join } = useAuth();
+  const navigate = useNavigate();
+  const [token] = useState(tokenFromLink);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      await join(token, password);
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthShell title="Join the team">
+      <form onSubmit={submit} className="space-y-6">
+        <Input label="Choose a password" type="password" required minLength={8} autoFocus autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint="At least 8 characters. You log in with the email that got this invitation." />
+        <ErrorText message={error} />
+        <Button type="submit" disabled={busy} className="w-full py-3">{busy ? 'Joining…' : 'Join'}</Button>
+      </form>
     </AuthShell>
   );
 }

@@ -1,7 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Kafka } from 'kafkajs';
-import { connectDb, Video, Blob } from './db.js';
+import { connectDb, Video, Blob, Webhook, WebhookDelivery } from './db.js';
+import { subtitlesEnabled, writeSubtitles } from './subtitles.js';
+import { createEvents } from '../shared/events.js';
 import { cluster, redis } from './cluster.js';
 import { VideoError, probe, planRenditions, encodeRendition, makeThumbnail } from './ffmpeg.js';
 import { measureRendition, codecsFor, buildMasterPlaylist } from './hls.js';
@@ -24,6 +26,7 @@ async function requestCheck(key) {
   if (first) await producer.send({ topic: 'blob.check', messages: [{ key, value: JSON.stringify({ key }) }] }).catch(() => {});
 }
 
+const queueEvent = createEvents({ Webhook, WebhookDelivery });
 let stopping = false;   // true after Ctrl+C
 
 const segmentNumber = (file) => Number(file.match(/\d+/)[0]);
@@ -102,6 +105,7 @@ async function processVideo({ cloudName, publicId }) {
     if (result.modifiedCount === 0 && await wasDeleted(video)) return;
     if (result.modifiedCount === 0) return log(`${publicId}: another worker already finished it`);
     log(`${publicId}: READY`);
+    await queueEvent(cloudName, 'video.ready', { publicId, title: video.title, duration: source.duration, qualities: renditions.map((r) => r.name) });
 
     // 7. Delete the original chunks, on every node
     await deleteChunks(video);
@@ -110,7 +114,8 @@ async function processVideo({ cloudName, publicId }) {
     if (stopping) throw error;
     log(`${publicId}: FAILED: ${error.message}`);
     const message = error instanceof VideoError ? error.message : 'Something went wrong on our side. Please upload it again';
-    await Video.updateOne({ _id: video._id, status: 'PROCESSING' }, { status: 'FAILED', error: message });
+    const failed = await Video.updateOne({ _id: video._id, status: 'PROCESSING' }, { status: 'FAILED', error: message });
+    if (failed.modifiedCount) await queueEvent(cloudName, 'video.failed', { publicId, title: video.title, error: message });
   } finally {
     await fs.rm(workDir, { recursive: true, force: true });
   }
@@ -122,11 +127,12 @@ async function stop() {
   if (stopping) return;
   stopping = true;
   setTimeout(() => process.exit(0), 5000);
-  await consumer?.disconnect().catch(() => {});
+  await Promise.all([consumer?.disconnect().catch(() => {}), subtitleConsumer?.disconnect().catch(() => {})]);
   await fs.rm(WORK_DIR, { recursive: true, force: true }).catch(() => {});
   process.exit(0);
 }
 let consumer;
+let subtitleConsumer;
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 
@@ -151,3 +157,29 @@ await consumer.run({
     }
   },
 });
+
+// ---------- Subtitles: their own queue, so they never hold up a new video ----------
+if (subtitlesEnabled()) {
+  const admin = kafka.admin();
+  await admin.connect();
+  await admin.createTopics({ topics: [{ topic: 'video.subtitles', numPartitions: 3 }] });
+  await admin.disconnect();
+  subtitleConsumer = kafka.consumer({ groupId: 'subtitle-workers', sessionTimeout: 60000 });
+  await subtitleConsumer.connect();
+  await subtitleConsumer.subscribe({ topic: 'video.subtitles', fromBeginning: true });
+  await subtitleConsumer.run({
+    eachMessage: async ({ message, heartbeat }) => {
+      const keepAlive = setInterval(() => heartbeat().catch(() => {}), 5000);
+      try {
+        await writeSubtitles(JSON.parse(message.value.toString()), { workDir: WORK_DIR, log, requestCheck, queueEvent, isStopping: () => stopping });
+      } finally {
+        clearInterval(keepAlive);
+      }
+    },
+  });
+  // The dashboard offers AI subtitles only while a worker can write them
+  const here = () => redis.set('worker:subtitles', '1', { EX: 90 }).catch(() => {});
+  await here();
+  setInterval(here, 30_000);
+  log('AI subtitles are on');
+}

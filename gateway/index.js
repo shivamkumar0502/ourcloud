@@ -7,6 +7,10 @@ import { uploadsRouter } from './routes/uploads.js';
 import { billingRouter, billingWebhook } from './routes/billing.js';
 import { libraryRouter } from './routes/library.js';
 import { statsRouter } from './routes/stats.js';
+import { subtitlesRouter } from './routes/subtitles.js';
+import { teamRouter } from './routes/team.js';
+import { webhooksRouter } from './routes/webhooks.js';
+import { startWebhookJob } from './webhooks.js';
 import { emailRouter } from './routes/email.js';
 import { playRouter } from './routes/play.js';
 import { startCleanupJob } from './cleanup.js';
@@ -24,14 +28,18 @@ app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
 app.use(billingWebhook);
 app.use(uploadsRouter);
 app.use(statsRouter);
+app.use(subtitlesRouter);
 app.use(playRouter);
 app.use(accountsRouter);
 app.use(emailRouter);
 app.use(billingRouter);
 app.use(libraryRouter);
+app.use(teamRouter);
+app.use(webhooksRouter);
 
 startCleanupJob();
 startUsageJob();
+startWebhookJob();
 
 app.listen(process.env.PORT, () => {
   console.log(`Gateway running on http://localhost:${process.env.PORT}`);

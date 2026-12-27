@@ -7,6 +7,7 @@ import { useAuth } from '../auth';
 import { DeleteDialog } from '../components/DeleteDialog';
 import { Button, CodeBlock, CopyButton, ErrorText, Input, PageHeader, StatusBadge } from '../components/ui';
 import { VideoFrame } from '../components/VideoModal';
+import { Subtitles } from '../components/Subtitles';
 import { VideoStats } from '../components/VideoStats';
 
 export function VideoDetail() {
@@ -18,6 +19,7 @@ export function VideoDetail() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
+  const [captions, setCaptions] = useState(0);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -65,7 +67,7 @@ const src = createEmbedUrl({
 
       <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
         <div>
-          {ready ? <VideoFrame video={playable} /> : (
+          {ready ? <VideoFrame video={playable} captionsVersion={captions} /> : (
             <div className="flex aspect-video items-center justify-center border border-neutral-800"><StatusBadge status={video.status} /></div>
           )}
           {video.error && <p className="mt-3 text-sm">⚠ {video.error}</p>}
@@ -103,6 +105,8 @@ const src = createEmbedUrl({
           </div>
         </div>
       </div>
+
+      {ready && <Subtitles publicId={publicId} duration={video.duration} onChange={() => setCaptions((n) => n + 1)} />}
 
       <section className="mt-14">
         <h2 className="text-lg font-medium">Put it on your website</h2>

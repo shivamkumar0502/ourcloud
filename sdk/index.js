@@ -52,3 +52,22 @@ export function createEmbedUrl({ appUrl, cloudName, apiKey, apiSecret, publicId,
   const token = createPlayToken({ cloud: cloudName, publicId, signer: apiKey, expires, viewer, secret: apiSecret });
   return `${appUrl}/embed/${cloudName}/${publicId}#${token}`;
 }
+
+// ---------- Webhooks ----------
+// The header looks like:  t=1766850000,v1=<hmac of "t.body">
+export function signWebhook(body, secret, now = Date.now()) {
+  const t = Math.floor(now / 1000);
+  return `t=${t},v1=${crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
+}
+
+// Returns the event if it really comes from ourcloud, otherwise throws.
+// rawBody: the exact text or Buffer you received, NOT an object made by a JSON parser.
+export function verifyWebhook(rawBody, header, secret, { toleranceSeconds = 300 } = {}) {
+  const [, t, signature] = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(String(header ?? '')) ?? [];
+  const body = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : rawBody;
+  if (!t || typeof body !== 'string') throw new Error('Invalid webhook signature');
+  const expected = signWebhook(body, secret, Number(t) * 1000).split('v1=')[1];
+  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) throw new Error('Invalid webhook signature');
+  if (Math.abs(Date.now() / 1000 - Number(t)) > toleranceSeconds) throw new Error('This webhook is too old');
+  return JSON.parse(body);
+}

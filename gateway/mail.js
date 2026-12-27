@@ -28,3 +28,7 @@ export const sendVerifyEmail = (to, token) => inBackground(send(to, 'Confirm you
 export const sendResetEmail = (to, token) => inBackground(send(to, 'Choose a new ourcloud password',
   'Open this link to choose a new password. It works once, for 1 hour. If you did not ask for this, ignore this email: your password stays the same.',
   page('reset-password', token)));
+
+export const sendInviteEmail = (to, token, { cloudName, from }) => inBackground(send(to, `Join ${cloudName} on ourcloud`,
+  `${from} invites you to work on the videos of "${cloudName}". Open this link to choose a password. It works for 7 days. If you don't know this person, ignore this email.`,
+  page('join', token)));

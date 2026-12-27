@@ -1,5 +1,5 @@
 {
-  "free":    { "name": "Free",    "monthly": 0,   "yearly": 0,    "storageGb": 5,   "streamingGb": 20,   "maxUploadGb": 1 },
-  "starter": { "name": "Starter", "monthly": 299, "yearly": 2990, "storageGb": 25,  "streamingGb": 250,  "maxUploadGb": 5 },
-  "pro":     { "name": "Pro",     "monthly": 999, "yearly": 9990, "storageGb": 100, "streamingGb": 1000, "maxUploadGb": 10 }
+  "free": { "name": "Free", "monthly": 0, "yearly": 0, "storageGb": 5, "streamingGb": 20, "maxUploadGb": 1, "members": 1, "subtitleMinutes": 30 },
+  "starter": { "name": "Starter", "monthly": 299, "yearly": 2990, "storageGb": 25, "streamingGb": 250, "maxUploadGb": 5, "members": 3, "subtitleMinutes": 300 },
+  "pro": { "name": "Pro", "monthly": 999, "yearly": 9990, "storageGb": 100, "streamingGb": 1000, "maxUploadGb": 10, "members": 10, "subtitleMinutes": 1200 }
 }
