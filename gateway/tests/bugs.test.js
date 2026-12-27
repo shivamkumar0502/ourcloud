@@ -96,5 +96,19 @@ test('a database error in the cleanup job does not crash the Gateway', async (t)
   startCleanupJob();
   t.mock.timers.tick(60 * 1000);
   await new Promise((resolve) => setImmediate(resolve));   // an unhandled rejection would fail this test
-  assert.equal(find.mock.callCount(), 1);
+  assert.equal(find.mock.callCount(), 2);   // cleanup + requeue
+});
+
+test('a video stuck on UPLOADED is queued again', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.method(Video, 'find', async (query) => (query.status === 'UPLOADED' ? [{ _id: 1, cloudName: 'aman-app', publicId: 'vid_9' }] : []));
+  const update = t.mock.method(Video, 'updateOne', async () => {});
+  sent.length = 0;
+  startCleanupJob();
+  t.mock.timers.tick(60 * 1000);
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].topic, 'video.uploaded');
+  assert.equal(update.mock.callCount(), 1);
 });

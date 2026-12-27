@@ -8,16 +8,19 @@ const nodes = JSON.parse(fs.readFileSync(new URL('../shared/nodes.json', import.
 const only = process.argv.slice(2);
 const selected = only.length ? nodes.filter((n) => only.includes(n.id)) : nodes;
 
-for (const node of selected) {
-  spawn(process.execPath, ['--env-file=.env', 'index.js'], {
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      NODE_ID: node.id,
-      ZONE: node.zone,
-      PORT: new URL(node.url).port,
-      DATA_DIR: `./data/${node.id}`,
-    },
-  });
+const children = selected.map((node) => spawn(process.execPath, ['--env-file=.env', 'index.js'], {
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    NODE_ID: node.id,
+    ZONE: node.zone,
+    PORT: new URL(node.url).port,
+    DATA_DIR: `./data/${node.id}`,
+  },
+}));
+
+// Stopping this script stops its nodes too (otherwise they would keep the ports)
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => { children.forEach((child) => child.kill('SIGTERM')); process.exit(0); });
 }
 console.log(`Started ${selected.map((n) => n.id).join(', ')}`);

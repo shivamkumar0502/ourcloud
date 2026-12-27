@@ -27,6 +27,15 @@ startScrubber({ requestCheck, log });
 const consumer = kafka.consumer({ groupId: 'repair-workers', sessionTimeout: 60000 });
 await consumer.connect();
 await consumer.subscribe({ topic: 'blob.check', fromBeginning: true });
+// Say goodbye to Kafka, so the next start gets its jobs at once
+async function stop() {
+  setTimeout(() => process.exit(0), 5000);
+  await consumer.disconnect().catch(() => {});
+  process.exit(0);
+}
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);
+
 log('monitor, scrubber and repair worker running');
 
 await consumer.run({

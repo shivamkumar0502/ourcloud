@@ -1,0 +1,82 @@
+// npm start: runs the whole project in ONE terminal. Ctrl+C stops everything.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { parseEnv } from 'node:util';
+import { ROOT, findRunning } from './running.js';
+
+const SERVICES = [
+  { name: 'nodes', folder: 'storage-node', args: ['start-nodes.js'] },
+  { name: 'gateway', folder: 'gateway', args: ['--env-file=.env', 'index.js'] },
+  { name: 'worker', folder: 'processing-worker', args: ['--env-file=.env', 'index.js'] },
+  { name: 'maintenance', folder: 'maintenance', args: ['--env-file=.env', 'index.js'] },
+  { name: 'dashboard', folder: 'dashboard', args: ['node_modules/vite/bin/vite.js', '--strictPort'] },
+];
+const say = (name, text) => console.log(`${name.padEnd(12)}| ${text}`);
+const giveUp = (text) => { console.error(`\n${text}\n`); process.exit(1); };
+
+// ---------- 1. Is everything ready? ----------
+const running = findRunning();
+if (running.length) {
+  giveUp(`Already running: ${[...new Set(running.map((p) => p.service))].join(', ')}\nRun "npm run stop" first, then "npm start".`);
+}
+for (const s of SERVICES) {
+  const dir = path.join(ROOT, s.folder);
+  if (!fs.existsSync(path.join(dir, 'node_modules'))) giveUp(`Packages are missing. Run:  npm install --prefix ${s.folder}`);
+  if (s.folder !== 'dashboard' && !fs.existsSync(path.join(dir, '.env'))) giveUp(`${s.folder}/.env is missing.`);
+}
+
+const canConnect = (host, port) => new Promise((resolve) => {
+  const socket = net.connect({ host, port, timeout: 3000 });
+  const done = (ok) => { socket.destroy(); resolve(ok); };
+  socket.once('connect', () => done(true)).once('error', () => done(false)).once('timeout', () => done(false));
+});
+
+const env = parseEnv(fs.readFileSync(path.join(ROOT, 'gateway/.env'), 'utf8'));
+const needed = [['Redis', env.REDIS_URL, 6379], ['Kafka', env.KAFKA_BROKER && `kafka://${env.KAFKA_BROKER}`, 9092]];
+if (env.MONGO_URL?.startsWith('mongodb://')) needed.push(['MongoDB', env.MONGO_URL.replace(/,[^/]*/, ''), 27017]);   // not Atlas (mongodb+srv)
+for (const [name, address, defaultPort] of needed) {
+  if (!address) giveUp(`gateway/.env has no address for ${name}.`);
+  const url = new URL(address);
+  const port = Number(url.port) || defaultPort;
+  if (!await canConnect(url.hostname, port)) giveUp(`${name} is not running (${url.hostname}:${port}). Start it, then run "npm start" again.`);
+}
+
+// ---------- 2. Start everything; restart whatever crashes ----------
+const children = new Map();
+let stopping = false;
+
+function start(service) {
+  const child = spawn(process.execPath, service.args, { cwd: path.join(ROOT, service.folder), stdio: ['ignore', 'pipe', 'pipe'] });
+  children.set(service.name, child);
+  for (const stream of [child.stdout, child.stderr]) {
+    let rest = '';
+    stream.setEncoding('utf8').on('data', (data) => {
+      const lines = (rest + data).split('\n');
+      rest = lines.pop();
+      lines.filter((line) => line.trim()).forEach((line) => say(service.name, line));
+    });
+  }
+  child.once('exit', (code) => {
+    children.delete(service.name);
+    if (stopping) return;
+    say(service.name, `stopped (exit ${code}). Starting it again in 3 seconds...`);
+    setTimeout(() => { if (!stopping) start(service); }, 3000);
+  });
+}
+SERVICES.forEach(start);
+say('ourcloud', 'open http://localhost:5173   (Ctrl+C stops everything)');
+
+// ---------- 3. Stop everything together ----------
+async function stop() {
+  if (stopping) return;
+  stopping = true;
+  console.log('\nStopping...');
+  children.forEach((child) => child.kill('SIGTERM'));
+  for (let i = 0; i < 40 && children.size; i++) await new Promise((r) => setTimeout(r, 200));
+  children.forEach((child) => child.kill('SIGKILL'));
+  process.exit(0);
+}
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);

@@ -1,9 +1,21 @@
 import { Video, Blob } from './db.js';
 import { cluster } from './cluster.js';
+import { publish } from './kafka.js';
 
 // Uploads nobody has touched for a while are abandoned: delete their chunks (on every node) and records.
 export function startCleanupJob() {
   const idleMinutes = Number(process.env.UPLOAD_IDLE_MINUTES || 75);
+
+  // Complete, but no worker picked it up for 5 minutes (e.g. its job was lost): queue it again.
+  // Safe to repeat: the worker skips a video that is already READY.
+  const requeue = async () => {
+    const stuck = await Video.find({ status: 'UPLOADED', updatedAt: { $lt: new Date(Date.now() - 5 * 60 * 1000) } });
+    for (const video of stuck) {
+      await publish('video.uploaded', video.publicId, { cloudName: video.cloudName, publicId: video.publicId });
+      await Video.updateOne({ _id: video._id, status: 'UPLOADED' }, { updatedAt: new Date() });   // wait 5 more minutes
+      console.log(`Queued again: ${video.cloudName}/${video.publicId}`);
+    }
+  };
 
   const clean = async () => {
     const cutoff = new Date(Date.now() - idleMinutes * 60 * 1000);
@@ -22,4 +34,5 @@ export function startCleanupJob() {
 
   // A database hiccup must not crash the Gateway: log it and try again next minute
   setInterval(() => clean().catch((error) => console.log(`Cleanup failed: ${error.message}`)), 60 * 1000);
+  setInterval(() => requeue().catch((error) => console.log(`Requeue failed: ${error.message}`)), 60 * 1000);
 }

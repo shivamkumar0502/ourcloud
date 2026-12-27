@@ -4,6 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "start": "node scripts/start.js",
+    "stop": "node scripts/stop.js",
     "test": "npm test --prefix gateway && npm test --prefix maintenance && npm test --prefix storage-node && npm test --prefix processing-worker"
   },
   "keywords": [],
