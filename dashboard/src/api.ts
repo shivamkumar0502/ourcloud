@@ -9,6 +9,7 @@ export type ApiKeyRow = { apiKey: string; role: Role; status: 'active' | 'revoke
 export type NewKey = { apiKey: string; apiSecret: string; role: Role; warning: string };
 export type VideoRow = {
   publicId: string;
+  title?: string;
   status: VideoStatus;
   size?: number;
   duration?: number;
@@ -16,6 +17,9 @@ export type VideoRow = {
   error?: string;
   createdAt: string;
 };
+
+// What the Gateway answers when an upload starts
+export type StartedUpload = { cloudName: string; publicId: string; uploadToken: string; chunkSize: number; totalChunks: number };
 
 export class ApiError extends Error {
   status: number;
@@ -72,3 +76,6 @@ export async function api<T>(path: string, options: { method?: string; body?: un
 
 // Public playback URLs (no login needed, same as any player on any website)
 export const playUrl = (cloud: string, publicId: string, file: string) => `/api/play/${cloud}/${publicId}/${file}`;
+
+// Full public URL a customer would give to a player
+export const publicLink = (cloud: string, publicId: string) => `${window.location.origin}${playUrl(cloud, publicId, 'master.m3u8')}`;

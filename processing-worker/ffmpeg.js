@@ -17,14 +17,21 @@ export function run(command, args) {
   });
 }
 
+// An error whose text is safe to show to the person who uploaded the video.
+// Every other error may contain server paths, so it only goes to the log.
+export class VideoError extends Error {}
+
 // STEP 2: look inside the video (reads only the header)
 export async function probe(inputPath) {
   const output = await run('ffprobe', [
     '-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', inputPath,
-  ]);
+  ]).catch((error) => {
+    console.log(error.message);
+    throw new VideoError('This file is damaged or is not a video');
+  });
   const info = JSON.parse(output);
   const video = info.streams.find((s) => s.codec_type === 'video');
-  if (!video) throw new Error('This file has no video stream');
+  if (!video) throw new VideoError('This file has no video in it');
 
   const [num, den] = video.r_frame_rate.split('/').map(Number);   // e.g. "30000/1001"
   // Phones save portrait videos sideways plus a "rotate me" note. ffmpeg follows it, so we must too.
@@ -88,8 +95,9 @@ export async function encodeRendition(inputPath, outputDir, quality, source) {
   await run('ffmpeg', args);
 }
 
-// A preview image, taken 1 second in (or halfway, for very short videos)
+// A preview image. Many videos start with a black intro, so skip the first 10% (at most 10 s),
+// then let ffmpeg pick the most typical of the next 100 frames.
 export async function makeThumbnail(inputPath, outputPath, source) {
-  const at = Math.min(1, source.duration / 2);
-  await run('ffmpeg', ['-y', '-ss', String(at), '-i', inputPath, '-frames:v', '1', '-vf', 'scale=-2:360', outputPath]);
+  const at = Math.min(10, source.duration / 10);
+  await run('ffmpeg', ['-y', '-ss', String(at), '-i', inputPath, '-frames:v', '1', '-vf', 'thumbnail=100,scale=-2:360', outputPath]);
 }

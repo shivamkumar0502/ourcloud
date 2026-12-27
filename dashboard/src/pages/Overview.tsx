@@ -4,13 +4,17 @@ import { api } from '../api';
 import type { ApiKeyRow, Me, VideoRow } from '../api';
 import { useAuth } from '../auth';
 import { formatDate } from '../format';
-import { Button, Card, CodeBlock, ErrorText, PageHeader } from '../components/ui';
+import { Button, Card, CodeBlock, ErrorText, linkButton, PageHeader } from '../components/ui';
+import { VideoCard } from '../components/VideoCard';
+import { VideoModal } from '../components/VideoModal';
 
 export function Overview() {
   const { session, logoutEverywhere } = useAuth();
   const [me, setMe] = useState<Me | null>(null);
   const [keys, setKeys] = useState<ApiKeyRow[]>([]);
   const [videos, setVideos] = useState<VideoRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [playing, setPlaying] = useState<VideoRow | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -19,6 +23,7 @@ export function Overview() {
         setMe(meData);
         setKeys(keyData);
         setVideos(videoData);
+        setLoaded(true);
       })
       .catch((err) => setError(err.message));
   }, []);
@@ -46,7 +51,11 @@ API_SECRET=sk_...   # shown only once, when you create the key`;
 
   return (
     <>
-      <PageHeader title="Overview" description={me ? `Signed in as ${me.email}` : 'Loading…'} />
+      <PageHeader
+        title="Overview"
+        description={me ? `Signed in as ${me.email}` : error ? undefined : 'Loading…'}
+        action={<Link to="/upload" className={linkButton}>Upload video</Link>}
+      />
       <ErrorText message={error} />
 
       {/* Stats */}
@@ -54,12 +63,28 @@ API_SECRET=sk_...   # shown only once, when you create the key`;
         {stats.map((s) => (
           <div key={s.label} className="border-b border-r border-neutral-800 p-6">
             <p className="text-xs uppercase tracking-widest text-neutral-500">{s.label}</p>
-            <p className="mt-3 font-mono text-4xl">{s.value}</p>
+            <p className="mt-3 font-mono text-4xl">{loaded ? s.value : '–'}</p>
           </div>
         ))}
       </div>
 
-      <div className="mt-10 grid gap-6 md:grid-cols-2">
+      {/* Latest videos */}
+      {videos.length > 0 && (
+        <section className="mt-12">
+          <div className="mb-5 flex items-center justify-between">
+            <h2 className="text-lg font-medium">Latest videos</h2>
+            <Link to="/videos" className="text-sm text-neutral-400 hover:text-white">See all</Link>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {videos.slice(0, 3).map((v) => (
+              <VideoCard key={v.publicId} video={v} cloud={session?.cloudName ?? ''} onPlay={() => setPlaying(v)} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <h2 className="mb-5 mt-12 text-lg font-medium">For developers</h2>
+      <div className="grid gap-6 md:grid-cols-2">
         {/* Account */}
         <Card>
           <p className="text-xs uppercase tracking-widest text-neutral-500">Cloud name</p>
@@ -70,7 +95,7 @@ API_SECRET=sk_...   # shown only once, when you create the key`;
 
         {/* Getting started */}
         <Card>
-          <p className="text-xs uppercase tracking-widest text-neutral-500">Get started</p>
+          <p className="text-xs uppercase tracking-widest text-neutral-500">Upload from your own app</p>
           <ol className="mt-4 space-y-3 text-sm text-neutral-300">
             <li>
               <span className="mr-3 font-mono text-neutral-600">01</span>
@@ -91,7 +116,7 @@ API_SECRET=sk_...   # shown only once, when you create the key`;
       </div>
 
       {/* Danger zone */}
-      <div className="mt-16 flex items-center justify-between border border-dashed border-neutral-700 p-6">
+      <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border border-dashed border-neutral-700 p-6">
         <div>
           <p className="font-medium">Log out everywhere</p>
           <p className="mt-1 text-sm text-neutral-500">Ends every login session on every device. Your API keys are not affected.</p>
@@ -100,6 +125,8 @@ API_SECRET=sk_...   # shown only once, when you create the key`;
           Log out everywhere
         </Button>
       </div>
+
+      {playing && <VideoModal video={{ ...playing, cloud: session?.cloudName ?? '' }} onClose={() => setPlaying(null)} />}
     </>
   );
 }

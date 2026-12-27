@@ -53,6 +53,24 @@ function missingChunks(video) {
   return missing;
 }
 
+// Creates the upload record and its secret token.
+// Used by START (signed URL, for customers' apps) and by the dashboard (logged-in person).
+export async function createUpload({ cloudName, publicId, totalSize, title }) {
+  const uploadToken = crypto.randomBytes(32).toString('base64url');
+  const totalChunks = Math.ceil(totalSize / CHUNK_SIZE);
+  await Video.create({
+    cloudName,
+    publicId,
+    title,
+    totalSize,
+    chunkSize: CHUNK_SIZE,
+    totalChunks,
+    uploadTokenHash: sha256(uploadToken),
+    lastActivityAt: new Date(),
+  });
+  return { cloudName, publicId, uploadToken, chunkSize: CHUNK_SIZE, totalChunks };
+}
+
 // ---------- 1. START: claim the public_id, get a secret upload token ----------
 uploadsRouter.post('/uploads/start', express.json(), async (req, res) => {
   const check = await checkUploadSignature(req.query);
@@ -64,31 +82,12 @@ uploadsRouter.post('/uploads/start', express.json(), async (req, res) => {
     return res.status(413).json({ error: `File is ${totalSize} bytes, this URL allows at most ${req.query.max_bytes}` });
   }
 
-  const uploadToken = crypto.randomBytes(32).toString('base64url');
-  const totalChunks = Math.ceil(totalSize / CHUNK_SIZE);
-
   try {
-    await Video.create({
-      cloudName: req.query.cloud,
-      publicId: req.query.public_id,
-      totalSize,
-      chunkSize: CHUNK_SIZE,
-      totalChunks,
-      uploadTokenHash: sha256(uploadToken),
-      lastActivityAt: new Date(),
-    });
+    res.status(201).json(await createUpload({ cloudName: req.query.cloud, publicId: req.query.public_id, totalSize }));
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'This upload was already started' });
     throw error;
   }
-
-  res.status(201).json({
-    cloudName: req.query.cloud,
-    publicId: req.query.public_id,
-    uploadToken,
-    chunkSize: CHUNK_SIZE,
-    totalChunks,
-  });
 });
 
 // ---------- 2. CHUNK: upload chunk number n ----------

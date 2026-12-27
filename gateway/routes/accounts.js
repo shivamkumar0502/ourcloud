@@ -2,6 +2,8 @@ import express from 'express';
 import { Account, ApiKey, Video } from '../db.js';
 import { hashPassword, verifyPassword, encrypt, newApiKey, newApiSecret } from '../crypto.js';
 import { createLoginToken, requireLogin } from '../session.js';
+import { createUpload } from './uploads.js';
+import { newPublicId } from '../../sdk/index.js';
 
 export const accountsRouter = express.Router();
 accountsRouter.use(express.json());
@@ -95,6 +97,31 @@ accountsRouter.delete('/keys/:apiKey', requireLogin, async (req, res) => {
   res.json({ revoked: req.params.apiKey });
 });
 
+// ---------- Videos: for the dashboard ----------
+
+const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_GB || 2) * 1024 ** 3;
+
+// START an upload from the dashboard. The person is logged in, so no API key or signed URL is needed.
+// After this, the browser uses the same /uploads/... routes as every other app.
+accountsRouter.post('/videos', requireLogin, async (req, res) => {
+  const { totalSize, title } = req.body ?? {};
+  if (!Number.isInteger(totalSize) || totalSize < 1) {
+    return res.status(400).json({ error: 'totalSize (in bytes) is required' });
+  }
+  if (totalSize > MAX_UPLOAD_BYTES) {
+    return res.status(413).json({ error: `Videos can be at most ${MAX_UPLOAD_BYTES / 1024 ** 3} GB` });
+  }
+  if (title !== undefined && typeof title !== 'string') {
+    return res.status(400).json({ error: 'title must be text' });
+  }
+  res.status(201).json(await createUpload({
+    cloudName: req.cloudName,
+    publicId: newPublicId(),
+    totalSize,
+    title: title?.trim().slice(0, 200) || undefined,
+  }));
+});
+
 accountsRouter.get('/videos', requireLogin, async (req, res) => {
   const videos = await Video.find({ cloudName: req.cloudName })
     .sort({ createdAt: -1 })
@@ -103,6 +130,7 @@ accountsRouter.get('/videos', requireLogin, async (req, res) => {
 
   res.json(videos.map((v) => ({
     publicId: v.publicId,
+    title: v.title,
     status: v.status,
     size: v.totalSize,
     duration: v.source?.duration,

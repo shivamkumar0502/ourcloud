@@ -26,7 +26,8 @@ export function formatBytes(bytes?: number) {
 
 export function formatDuration(seconds?: number) {
   if (!seconds) return '—';
-  const m = Math.floor(seconds / 60);
-  const s = Math.round(seconds % 60);
+  const total = Math.floor(seconds);   // the same rounding as the player
+  const m = Math.floor(total / 60);
+  const s = total % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
