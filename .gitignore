@@ -7,5 +7,6 @@ dist/
 build/
 .next/
 *.log
-storage-node/data/
+storage-node/data/*/*
+!storage-node/data/*/.gitkeep
 storage-node/test.bin
