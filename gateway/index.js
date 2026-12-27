@@ -8,6 +8,9 @@ import { billingRouter, billingWebhook } from './routes/billing.js';
 import { libraryRouter } from './routes/library.js';
 import { statsRouter } from './routes/stats.js';
 import { subtitlesRouter } from './routes/subtitles.js';
+import { liveRouter } from './routes/live.js';
+import { roomRouter } from './routes/room.js';
+import { connectRooms } from './rooms.js';
 import { teamRouter } from './routes/team.js';
 import { webhooksRouter } from './routes/webhooks.js';
 import { startWebhookJob } from './webhooks.js';
@@ -18,6 +21,7 @@ import { startUsageJob } from './usage.js';
 
 await connectDb();
 await connectRedis();
+await connectRooms();
 await connectKafka();
 
 const app = express();
@@ -27,6 +31,8 @@ app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
 // Upload routes FIRST: chunks must arrive as a raw stream, before any JSON parser.
 app.use(billingWebhook);
 app.use(uploadsRouter);
+app.use(liveRouter);       // pieces of the teacher's stream are raw too
+app.use(roomRouter);       // before playRouter: a running class is played from the live server
 app.use(statsRouter);
 app.use(subtitlesRouter);
 app.use(playRouter);

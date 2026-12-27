@@ -101,7 +101,7 @@ accountsRouter.post('/accounts/logout-all', requireLogin, async (req, res) => {
 });
 
 // When we can send email, an address must be confirmed before the account can store anything
-function requireVerified(req, res, next) {
+export function requireVerified(req, res, next) {
   if (mailEnabled() && !req.account.emailVerifiedAt) {
     return res.status(403).json({ error: 'Please confirm your email first. We sent you a link' });
   }

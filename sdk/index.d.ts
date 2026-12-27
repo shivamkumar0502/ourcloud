@@ -23,7 +23,7 @@ export function newPublicId(prefix?: string): string;
 export type WebhookEvent = {
   /** The same id again means the same message again: handle it only once */
   id: string;
-  event: 'video.ready' | 'video.failed' | 'video.deleted' | 'subtitles.ready' | 'test';
+  event: 'video.ready' | 'video.failed' | 'video.deleted' | 'subtitles.ready' | 'live.started' | 'live.ended' | 'test';
   createdAt: string;
   data: {
     publicId?: string; title?: string; duration?: number; qualities?: string[]; error?: string; language?: string; message?: string;

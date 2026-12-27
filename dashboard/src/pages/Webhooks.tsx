@@ -12,6 +12,8 @@ const MEANING: Record<string, string> = {
   'video.failed': 'A video could not be processed',
   'video.deleted': 'A video was deleted',
   'subtitles.ready': 'AI subtitles are finished',
+  'live.started': 'A live class began',
+  'live.ended': 'A live class is over',
 };
 
 const example = `import express from 'express';

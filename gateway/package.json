@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/bugs.test.js tests/dashboard-upload.test.js tests/delete-and-limits.test.js tests/private-quota-email.test.js tests/billing.test.js tests/embed-folders-stats.test.js tests/subtitles-webhooks-team.test.js",
+    "test": "node --test tests/bugs.test.js tests/dashboard-upload.test.js tests/delete-and-limits.test.js tests/private-quota-email.test.js tests/billing.test.js tests/embed-folders-stats.test.js tests/subtitles-webhooks-team.test.js tests/live.test.js",
     "dev": "node --watch --env-file=.env index.js"
   },
   "keywords": [],

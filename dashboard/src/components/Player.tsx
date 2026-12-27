@@ -14,6 +14,7 @@ type Props = {
   captions?: string;           // .../subtitles  → subtitles.json and subtitles/hi.vtt
   captionsVersion?: number;    // changes when the owner changed the subtitles
   autoPlay?: boolean;
+  live?: boolean;              // a class that is running: no slider, always near the newest moment
   fill?: boolean;              // fill the whole page (inside an iframe)
 };
 
@@ -30,7 +31,7 @@ const memory = {
 };
 
 // Our own controls, because the browser's fullscreen button shows only the <video> and would hide the watermark
-export default function Player({ src, poster, resumeKey, watermark, reportTo, captions, captionsVersion, autoPlay = false, fill = false }: Props) {
+export default function Player({ src, poster, resumeKey, watermark, reportTo, captions, captionsVersion, live = false, autoPlay = false, fill = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -49,6 +50,7 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, ca
   const [resumedAt, setResumedAt] = useState(0);
   const [active, setActive] = useState(true);       // controls visible
   const [error, setError] = useState('');
+  const [behind, setBehind] = useState(false);      // live: how far we are from the newest moment
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
   useWatchReport(videoRef, reportTo);
   const subtitles = useCaptions(captions, captionsVersion);
@@ -67,20 +69,27 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, ca
     const stop = () => video.removeEventListener('loadedmetadata', resume);
 
     if (Hls.isSupported()) {
-      const hls = new Hls();
+      const hls = new Hls(live ? { liveSyncDurationCount: 3 } : {});
+      let again: ReturnType<typeof setTimeout> | undefined;
       hlsRef.current = hls;
       hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => setLevels(data.levels.map((l) => l.height)));
       hls.on(Hls.Events.LEVEL_SWITCHED, (_, data) => setLevel(data.level));
       hls.on(Hls.Events.ERROR, (_, data) => {
         if (!data.fatal) return;
         const code = data.response?.code;
+        // A running class goes on, so never give up: the internet of the student or our server was away for a moment
+        if (live && code !== 403) {
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+          else { clearTimeout(again); again = setTimeout(() => hls.loadSource(src), 3000); }
+          return;
+        }
         setError(code === 403 ? 'This link has expired or is not allowed to play this video.'
           : code === 404 ? 'This video does not exist or is not ready yet.'
             : 'This video could not be played. Please reload the page.');
       });
       hls.loadSource(src);
       hls.attachMedia(video);
-      return () => { stop(); hls.destroy(); hlsRef.current = null; };
+      return () => { stop(); clearTimeout(again); hls.destroy(); hlsRef.current = null; };
     }
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = src;
@@ -88,7 +97,7 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, ca
     }
     setError('This browser cannot play the video.');
     return stop;
-  }, [src, resumeKey]);
+  }, [src, resumeKey, live]);
 
   // Save the position every 5 seconds and when leaving
   useEffect(() => {
@@ -116,6 +125,13 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, ca
 
   const toggle = () => { const v = videoRef.current; if (v) { if (v.paused) v.play().catch(() => {}); else v.pause(); } };
   const seek = (to: number) => { const v = videoRef.current; if (v?.duration) { v.currentTime = Math.min(v.duration, Math.max(0, to)); setTime(v.currentTime); } };
+  const toLive = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = hlsRef.current?.liveSyncPosition ?? (v.seekable.length ? v.seekable.end(v.seekable.length - 1) - 6 : v.currentTime);
+    setBehind(false);
+    v.play().catch(() => {});
+  };
   const changeSpeed = (next: number) => { if (videoRef.current) videoRef.current.playbackRate = next; setSpeed(next); };
   const mute = () => { const v = videoRef.current; if (v) v.muted = !v.muted; };
 
@@ -175,6 +191,7 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, ca
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
           setTime(v.currentTime);
+          if (live) setBehind((hlsRef.current?.liveSyncPosition ?? 0) - v.currentTime > 12);
           setBuffered(v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0);
         }}
         className="h-full w-full"
@@ -198,7 +215,7 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, ca
               <button type="button" onClick={() => { seek(0); setResumedAt(0); }} className="cursor-pointer underline underline-offset-4">Start from the beginning</button>
             </p>
           )}
-          <input
+          {!live && <input
             type="range"
             aria-label="Position"
             aria-valuetext={`${formatDuration(time)} of ${formatDuration(duration)}`}
@@ -209,11 +226,14 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, ca
             onChange={(e) => seek(Number(e.target.value))}
             className="seekbar"
             style={{ '--at': `${duration ? (time / duration) * 100 : 0}%`, '--loaded': `${duration ? (buffered / duration) * 100 : 0}%` } as React.CSSProperties}
-          />
+          />}
           <div className="flex items-center">
             <button type="button" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'} className={control}><Icon name={playing ? 'pause' : 'play'} /></button>
             <button type="button" onClick={mute} aria-label={muted ? 'Sound on' : 'Sound off'} className={control}><Icon name={muted ? 'muted' : 'sound'} /></button>
-            <span className="ml-1 whitespace-nowrap text-sm tabular-nums">{formatDuration(time) === '—' ? '0:00' : formatDuration(time)}<span className="@max-[500px]:hidden"> / {formatDuration(duration)}</span></span>
+            {live && (behind
+              ? <button type="button" onClick={toLive} className={`${control} whitespace-nowrap underline underline-offset-4`}>Go to live</button>
+              : <span className="ml-1 bg-white px-2 py-0.5 text-xs font-medium text-black">Live</span>)}
+            {!live && <span className="ml-1 whitespace-nowrap text-sm tabular-nums">{formatDuration(time) === '—' ? '0:00' : formatDuration(time)}<span className="@max-[500px]:hidden"> / {formatDuration(duration)}</span></span>}
             <span className="flex-1" />
             {subtitles.tracks.length > 0 && (
               <select aria-label="Subtitles" value={subtitles.lang} onChange={(e) => subtitles.choose(e.target.value)} className={select}>
@@ -221,9 +241,9 @@ export default function Player({ src, poster, resumeKey, watermark, reportTo, ca
                 {subtitles.tracks.map((t) => <option key={t.lang} value={t.lang}>{t.label}</option>)}
               </select>
             )}
-            <select aria-label="Speed" value={speed} onChange={(e) => changeSpeed(Number(e.target.value))} className={select}>
+            {!live && <select aria-label="Speed" value={speed} onChange={(e) => changeSpeed(Number(e.target.value))} className={select}>
               {SPEEDS.map((s) => <option key={s} value={s}>{s}x</option>)}
-            </select>
+            </select>}
             {levels.length > 0 && (
               <select aria-label="Quality" value={chosen} onChange={(e) => { const n = Number(e.target.value); if (hlsRef.current) hlsRef.current.nextLevel = n; setChosen(n); }} className={select}>
                 <option value={-1}>{chosen === -1 && level >= 0 ? `Auto (${levels[level]}p)` : 'Auto'}</option>

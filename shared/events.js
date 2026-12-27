@@ -1,5 +1,5 @@
 // Writes "please tell the customer" into the database. The Gateway sends it (gateway/webhooks.js).
-export const EVENTS = ['video.ready', 'video.failed', 'video.deleted', 'subtitles.ready'];
+export const EVENTS = ['video.ready', 'video.failed', 'video.deleted', 'subtitles.ready', 'live.started', 'live.ended'];
 
 export function createEvents({ Webhook, WebhookDelivery }) {
   // Never throws: a webhook problem must not break the video
