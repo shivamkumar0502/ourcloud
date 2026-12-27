@@ -5,8 +5,10 @@ import { createLoginToken, requireLogin } from '../session.js';
 import { createUpload, uploadLimit } from './uploads.js';
 import { byEmail, startVerification } from './email.js';
 import { mailEnabled } from '../mail.js';
+import { planOf } from '../plans.js';
+import { streamingOf } from '../usage.js';
 import { ownerPlayToken } from '../playToken.js';
-import { StorageFullError, storageOf } from '../storage.js';
+import { FileTooBigError, StorageFullError, storageOf } from '../storage.js';
 import { finishDelete, markDeleted } from '../deleteVideo.js';
 import { clientIp, forgive, hit, rateLimit, tooMany } from '../rateLimit.js';
 import { newPublicId } from '../../sdk/index.js';
@@ -72,7 +74,9 @@ accountsRouter.get('/accounts/me', requireLogin, async (req, res) => {
     cloudName: req.account.cloudName,
     email: req.account.email,
     emailVerified: Boolean(req.account.emailVerifiedAt),
+    plan: planOf(req.account),
     storage: await storageOf(req.cloudName),
+    streaming: await streamingOf(req.account),
   });
 });
 
@@ -129,7 +133,6 @@ accountsRouter.delete('/keys/:apiKey', requireLogin, async (req, res) => {
 // ---------- Videos: for the dashboard ----------
 
 const VISIBILITIES = ['public', 'private'];
-const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_GB || 2) * 1024 ** 3;
 
 // START an upload from the dashboard. The person is logged in, so no API key or signed URL is needed.
 // After this, the browser uses the same /uploads/... routes as every other app.
@@ -137,9 +140,6 @@ accountsRouter.post('/videos', requireLogin, requireVerified, async (req, res) =
   const { totalSize, title, visibility = 'public' } = req.body ?? {};
   if (!Number.isInteger(totalSize) || totalSize < 1) {
     return res.status(400).json({ error: 'totalSize (in bytes) is required' });
-  }
-  if (totalSize > MAX_UPLOAD_BYTES) {
-    return res.status(413).json({ error: `Videos can be at most ${MAX_UPLOAD_BYTES / 1024 ** 3} GB` });
   }
   if (title !== undefined && typeof title !== 'string') {
     return res.status(400).json({ error: 'title must be text' });
@@ -157,7 +157,7 @@ accountsRouter.post('/videos', requireLogin, requireVerified, async (req, res) =
       title: title?.trim().slice(0, 200) || undefined,
     }));
   } catch (error) {
-    if (error instanceof StorageFullError) return res.status(error.status).json({ error: error.message });
+    if (error instanceof StorageFullError || error instanceof FileTooBigError) return res.status(error.status).json({ error: error.message });
     throw error;
   }
 });

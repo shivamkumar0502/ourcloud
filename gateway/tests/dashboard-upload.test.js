@@ -49,8 +49,11 @@ test('bad upload requests are refused', async () => {
   assert.equal((await start({ totalSize: 10 }, {})).status, 401);
   for (const totalSize of [undefined, 0, -1, 1.5, '10']) assert.equal((await start({ totalSize })).status, 400);
   assert.equal((await start({ totalSize: 10, title: { $gt: '' } })).status, 400);
-  assert.equal((await start({ totalSize: 3 * 1024 ** 3 })).status, 413);
+  assert.equal((await start({ totalSize: 10, visibility: 'secret' })).status, 400);
   assert.equal(create.mock.callCount(), 0);
+
+  mock.method(Video, 'deleteOne', async () => {});
+  assert.equal((await start({ totalSize: 3 * 1024 ** 3 })).status, 413);   // the free plan allows 1 GB
 });
 
 test('a paused upload does not leave the storage node waiting', async () => {

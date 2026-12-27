@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
 import type { VideoStatus } from '../api';
+import { formatBytes } from '../format';
 
 // ---------- Logo ----------
 // A play button cut into nine equal pieces. The five white ones are enough to play a video:
@@ -74,6 +75,22 @@ export function PageHeader({ title, description, action }: { title: string; desc
 export function ErrorText({ message }: { message: string }) {
   if (!message) return null;
   return <p role="alert" className="mb-6 border border-white px-3 py-2 text-sm">⚠ {message}</p>;
+}
+
+// ---------- How much of a limit is used ----------
+export function UsageBar({ label, used, limit }: { label: string; used: number; limit: number }) {
+  return (
+    <div>
+      <p className="flex justify-between gap-4 text-sm">
+        <span>{label}</span>
+        <span className="tabular-nums text-neutral-400">{used ? formatBytes(used) : '0 B'} of {formatBytes(limit)}</span>
+      </p>
+      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} className="mt-2 h-1.5 bg-neutral-800">
+        <div className="h-full bg-white" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
+      </div>
+      {used >= limit * 0.8 && <p className="mt-2 text-sm">{used >= limit ? 'The limit is reached.' : 'Almost full.'} A bigger plan gives you more.</p>}
+    </div>
+  );
 }
 
 // ---------- Copy to clipboard ----------

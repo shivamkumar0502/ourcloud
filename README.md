@@ -44,4 +44,5 @@ Anyone who gets the link can watch until it expires. Revoking the key stops all 
 
 ## Settings
 
-See `gateway/.env.example`: storage limit, upload limits and email (SMTP).
+See `gateway/.env.example`: upload limits, payments (Razorpay) and email (SMTP).
+Prices and limits of the plans are in `shared/plans.json`.

@@ -11,6 +11,7 @@ const links = [
   { to: '/upload', label: 'Upload', end: false },
   { to: '/videos', label: 'Videos', end: false },
   { to: '/keys', label: 'API Keys', end: false },
+  { to: '/billing', label: 'Billing', end: false },
 ];
 
 // Shown on every other page while an upload is running, so nobody loses sight of it

@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth';
 import { Logo } from '../components/ui';
+import { PeriodSwitch } from '../components/PeriodSwitch';
+import { FOR_WHOM, included, PLAN_IDS, PLANS, rupees } from '../plans';
+import type { Period } from '../plans';
 import type { Scene } from './scene';
 
 const ZONES = ['A', 'B', 'C'];
@@ -39,6 +42,7 @@ function Hero() {
         <a href="#uploads" className="wide">Uploads</a>
         <a href="#playback" className="wide">Playback</a>
         <a href="#developers" className="wide">Developers</a>
+        <a href="#pricing" className="wide">Pricing</a>
         <span className="push" />
         {session ? <Link to="/dashboard" className="btn">Open dashboard</Link> : (
           <>
@@ -162,6 +166,36 @@ function Playback() {
   );
 }
 
+function Pricing({ loggedIn }: { loggedIn: boolean }) {
+  const [period, setPeriod] = useState<Period>('monthly');
+  return (
+    <section id="pricing" className="pricing">
+      <div className="pricing-head">
+        <h2>Pay for the videos, not for credits</h2>
+        <PeriodSwitch period={period} onChange={setPeriod} />
+      </div>
+      <div className="plans">
+        {PLAN_IDS.map((id) => (
+          <article key={id}>
+            <h3>{PLANS[id].name}</h3>
+            <p className="soft">{FOR_WHOM[id]}</p>
+            <p className="price">{rupees(PLANS[id][period])}</p>
+            <p className="soft">{id === 'free' ? 'No card needed' : period === 'monthly' ? 'for 30 days' : `for a year, ${rupees(Math.round(PLANS[id].yearly / 12))} a month`}</p>
+            <ul>{included(id).map((line) => <li key={line}>{line}</li>)}</ul>
+            <Link to={loggedIn ? '/billing' : '/signup'} className={id === 'starter' ? 'btn' : 'btn line'}>
+              {id === 'free' ? 'Start free' : `Choose ${PLANS[id].name}`}
+            </Link>
+          </article>
+        ))}
+      </div>
+      <p className="soft">
+        Every plan has private videos, up to 1080p, resumable uploads and the SDK. Pay with UPI, card or net banking.
+        Nothing is charged again by itself.
+      </p>
+    </section>
+  );
+}
+
 const GITHUB = 'https://github.com/shivamkumar0502';
 
 function Footer({ loggedIn }: { loggedIn: boolean }) {
@@ -176,6 +210,7 @@ function Footer({ loggedIn }: { loggedIn: boolean }) {
         <a href="#uploads">Uploads</a>
         <a href="#playback">Playback</a>
         <a href="#developers">Developers</a>
+        <a href="#pricing">Pricing</a>
       </nav>
       <nav aria-label="Account">
         <h3>Account</h3>
@@ -235,6 +270,7 @@ export default function Home() {
           </div>
           <pre tabIndex={0} aria-label="Example: create an upload link in Express"><code>{CODE}</code></pre>
         </section>
+        <Pricing loggedIn={Boolean(session)} />
       </main>
       <section className="end">
         <h2>Put your first video online</h2>
