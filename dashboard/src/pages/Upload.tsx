@@ -80,7 +80,7 @@ function DropZone() {
         }`}
       >
         <p className="text-xl font-medium">Drop a video here</p>
-        <p className="mt-2 text-sm text-neutral-400">MP4, MOV, MKV or WebM, up to 2 GB</p>
+        <p className="mt-2 text-sm text-neutral-400">MP4, MOV, MKV or WebM{me && `, up to ${formatBytes(me.storage.maxUpload)}`}</p>
         {me && <p className="mt-1 text-sm text-neutral-400">{formatBytes(Math.max(0, me.storage.limit - me.storage.used))} of storage left</p>}
         <Button className="mt-8" onClick={() => input.current?.click()}>Choose video</Button>
         <input

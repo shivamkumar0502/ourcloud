@@ -7,6 +7,7 @@ import { Login } from './pages/Login';
 import { Signup } from './pages/Signup';
 import { Overview } from './pages/Overview';
 import { Keys } from './pages/Keys';
+import { Billing } from './pages/Billing';
 import { Videos } from './pages/Videos';
 import { Upload } from './pages/Upload';
 import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/EmailLinks';
@@ -41,6 +42,7 @@ export function App() {
         <Route path="/dashboard" element={<Overview />} />
         <Route path="/upload" element={<Upload />} />
         <Route path="/videos" element={<Videos />} />
+        <Route path="/billing" element={<Billing />} />
         <Route path="/keys" element={<Keys />} />
       </Route>
 

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { Video, Blob } from '../db.js';
 import { cluster } from '../cluster.js';
 import { checkPlayToken } from '../playToken.js';
+import { countBytes, mayStream } from '../usage.js';
 import { requestCheck } from '../kafka.js';
 import { decode } from '../../shared/erasure.js';
 import { EC_DATA, SEGMENTS_PER_PART } from '../../shared/settings.js';
@@ -105,6 +106,11 @@ playRouter.get('/play/:cloud/:publicId/*file', async (req, res) => {
     if (problem) return res.status(403).set('Cache-Control', 'no-store').json({ error: problem });
   }
 
+  // Playlists are read once, at the start. Segments are never refused: whoever is watching can finish.
+  if (target.type === M3U8 && !(await mayStream(cloud))) {
+    return res.status(403).set('Cache-Control', 'no-store').json({ error: 'This account has used all of its streaming for this month' });
+  }
+
   const blob = await Blob.findOne({ key: target.key }).lean();
   if (!blob) return res.status(404).json({ error: 'Not found' });
 
@@ -130,5 +136,6 @@ playRouter.get('/play/:cloud/:publicId/*file', async (req, res) => {
     // "private": the viewer's own browser may keep it, a shared cache (CDN) may not.
     'Cache-Control': `${isPrivate ? 'private' : 'public'}, ${target.type === M3U8 ? 'max-age=60' : 'max-age=31536000, immutable'}`,
   });
+  countBytes(cloud, bytes.length);
   res.end(bytes);
 });

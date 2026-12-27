@@ -9,7 +9,10 @@ export function defineModels(mongoose) {
     passwordHash: { type: String, required: true },
     tokenVersion: { type: Number, default: 0 },
     emailVerifiedAt: Date,
-    storageLimitGb: Number,              // empty = the normal limit (STORAGE_LIMIT_GB)
+    storageLimitGb: Number,              // empty = the limit of the plan
+    plan: { type: String, enum: ['free', 'starter', 'pro'], default: 'free' },
+    planExpiresAt: Date,                 // the last paid day
+    paidOrders: [String],                // orders already added to planExpiresAt, so none counts twice
   }, { timestamps: true }));
 
   // Links we sent by email. MongoDB deletes them by itself after expiresAt.
@@ -80,5 +83,21 @@ export function defineModels(mongoose) {
   blobSchema.index({ lastCheckedAt: 1 });
   const Blob = mongoose.models.Blob || mongoose.model('Blob', blobSchema);
 
-  return { Account, ApiKey, EmailToken, Video, Blob };
+    const Payment = mongoose.models.Payment || mongoose.model('Payment', new Schema({
+    cloudName: { type: String, required: true, index: true },
+    plan: { type: String, required: true },
+    period: { type: String, enum: ['monthly', 'yearly'], required: true },
+    amount: { type: Number, required: true },              // in paise
+    orderId: { type: String, required: true, unique: true },
+    paymentId: String,
+    status: { type: String, enum: ['created', 'paid'], default: 'created' },
+    paidAt: Date,
+  }, { timestamps: true }));
+
+  // Streamed bytes per account and month
+  const usageSchema = new Schema({ cloudName: String, month: String, bytes: { type: Number, default: 0 } });
+  usageSchema.index({ cloudName: 1, month: 1 }, { unique: true });
+  const Usage = mongoose.models.Usage || mongoose.model('Usage', usageSchema);
+
+  return { Account, ApiKey, EmailToken, Payment, Usage, Video, Blob };
 }

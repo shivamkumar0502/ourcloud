@@ -21,7 +21,7 @@ export function formatBytes(bytes?: number) {
     value /= 1024;
     i++;
   }
-  return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+  return `${Number(value.toFixed(1))} ${units[i]}`;   // "5 GB", not "5.0 GB"
 }
 
 export function formatDuration(seconds?: number) {

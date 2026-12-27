@@ -8,6 +8,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
+    fs: { allow: ['.', '../shared'] },      // plans.json is shared with the Gateway
     // The browser calls /api/accounts/login → Vite forwards it to http://localhost:3000/accounts/login
     // Same origin for the browser, so no CORS problems.
     proxy: {

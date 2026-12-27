@@ -8,7 +8,7 @@ import { publish, requestCheck } from '../kafka.js';
 import { waitForQuorum } from '../../shared/cluster.js';
 import { pickReplicaNodes } from '../../shared/placement.js';
 import { WRITE_QUORUM } from '../../shared/settings.js';
-import { StorageFullError, storageOf } from '../storage.js';
+import { FileTooBigError, StorageFullError, storageOf } from '../storage.js';
 import { hit, tooMany } from '../rateLimit.js';
 
 export const uploadsRouter = express.Router();
@@ -76,8 +76,9 @@ export async function createUpload({ cloudName, publicId, totalSize, title, visi
   });
   // Check AFTER creating: then two uploads that start at the same moment see each other
   const storage = await storageOf(cloudName);
-  if (storage.used > storage.limit) {
+  if (storage.used > storage.limit || totalSize > storage.maxUpload) {
     await Video.deleteOne({ cloudName, publicId, uploadTokenHash: sha256(uploadToken) });
+    if (totalSize > storage.maxUpload) throw new FileTooBigError(storage);
     throw new StorageFullError({ ...storage, used: storage.used - totalSize });
   }
   return { cloudName, publicId, uploadToken, chunkSize: CHUNK_SIZE, totalChunks };
@@ -100,7 +101,7 @@ uploadsRouter.post('/uploads/start', express.json(), async (req, res) => {
   try {
     res.status(201).json(await createUpload({ cloudName: req.query.cloud, publicId: req.query.public_id, totalSize, visibility: req.query.visibility }));
   } catch (error) {
-    if (error instanceof StorageFullError) return res.status(error.status).json({ error: error.message });
+    if (error instanceof StorageFullError || error instanceof FileTooBigError) return res.status(error.status).json({ error: error.message });
     if (error.code === 11000) return res.status(409).json({ error: 'This upload was already started' });
     throw error;
   }

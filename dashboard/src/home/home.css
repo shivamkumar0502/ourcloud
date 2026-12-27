@@ -60,6 +60,24 @@
 .home .sizes button[aria-pressed="true"] { background: #fff; color: #000; }
 .home pre { overflow-x: auto; padding: clamp(1.25rem, 2.5vw, 2.25rem); border: 1px solid #4a4a4a; color: #e6e6e6; font: 0.95rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 
+/* ---------- Pricing: one table with three columns, not three boxes ---------- */
+.home .pricing { padding: clamp(4.5rem, 9vw, 8rem) var(--edge); }
+.home .soft { color: var(--soft); }
+.home .pricing-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1.5rem 3rem; }
+.home .pricing-head h2 { max-width: 13em; }
+.home .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 3.5rem 0 1.75rem; border-block: 2px solid #fff; }
+.home .plans article { display: flex; flex-direction: column; align-items: flex-start; padding: 2rem clamp(1.25rem, 2.5vw, 2.5rem) 2.25rem; border-left: 1px solid var(--line); }
+.home .plans article:first-child { border-left: 0; padding-left: 0; }
+.home .plans article:last-child { padding-right: 0; }
+.home .plans h3 { font-size: 1.35rem; font-weight: 620; }
+.home .price { margin-top: 2.25rem; font-size: clamp(2.6rem, 4.6vw, 4.4rem); font-weight: 620; font-stretch: 116%; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.home .plans ul { width: 100%; margin: 1.75rem 0 2.25rem; }
+.home .plans li { padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.home .plans .btn { margin-top: auto; }
+.home .btn.line { background: none; color: #fff; box-shadow: inset 0 0 0 1px #6b6b6b; }
+.home .btn.line:hover { background: #fff; color: #000; }
+.home .pricing > .soft { max-width: 42rem; }
+
 /* ---------- The end and the footer ---------- */
 .home .end { border-top: 1px solid var(--line); padding: clamp(4.5rem, 10vw, 9rem) var(--edge); }
 .home .end .btn { margin-top: 2rem; }
@@ -82,6 +100,9 @@
   .home .try { order: 3; margin-top: 0; }
   .home .hero-text > p { order: 4; margin: 0.5rem 0 3.5rem; }
   .home .flip .copy { order: 0; }
+  .home .plans { grid-template-columns: minmax(0, 1fr); }
+  .home .plans article { padding-inline: 0; border-left: 0; border-top: 1px solid var(--line); }
+  .home .plans article:first-child { border-top: 0; }
   .home .footer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home .footer-about { grid-column: 1 / -1; }
   .home .frame span { top: 0.1rem; right: 0.3rem; font-size: 0.8rem; }

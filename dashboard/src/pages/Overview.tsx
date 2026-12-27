@@ -3,8 +3,8 @@ import { Link } from 'react-router';
 import { api } from '../api';
 import type { ApiKeyRow, Me, VideoRow } from '../api';
 import { useAuth } from '../auth';
-import { formatBytes, formatDate } from '../format';
-import { Button, ErrorText, linkButton, PageHeader } from '../components/ui';
+import { formatDate } from '../format';
+import { Button, ErrorText, linkButton, PageHeader, UsageBar } from '../components/ui';
 import { VideoCard } from '../components/VideoCard';
 import { VideoModal } from '../components/VideoModal';
 
@@ -66,15 +66,13 @@ export function Overview() {
       </div>
 
       {me && (
-        <div className="mt-6">
-          <p className="flex justify-between text-sm">
-            <span>Storage</span>
-            <span className="tabular-nums text-neutral-400">{formatBytes(me.storage.used) === '—' ? '0 B' : formatBytes(me.storage.used)} of {formatBytes(me.storage.limit)}</span>
+        <section aria-label="Usage" className="mt-8 grid gap-6 sm:grid-cols-2">
+          <UsageBar label="Storage" used={me.storage.used} limit={me.storage.limit} />
+          <UsageBar label="Streaming this month" used={me.streaming.used} limit={me.streaming.limit} />
+          <p className="text-sm text-neutral-400 sm:col-span-2">
+            You are on the {me.plan.name} plan. <Link to="/billing" className="text-white underline underline-offset-4">See plans</Link>
           </p>
-          <div role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={me.storage.limit} aria-valuenow={me.storage.used} className="mt-2 h-1.5 bg-neutral-800">
-            <div className="h-full bg-white" style={{ width: `${Math.min(100, (me.storage.used / me.storage.limit) * 100)}%` }} />
-          </div>
-        </div>
+        </section>
       )}
 
       {failed > 0 && (

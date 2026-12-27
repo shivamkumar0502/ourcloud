@@ -4,9 +4,11 @@ import { connectRedis } from './cluster.js';
 import { connectKafka } from './kafka.js';
 import { accountsRouter } from './routes/accounts.js';
 import { uploadsRouter } from './routes/uploads.js';
+import { billingRouter, billingWebhook } from './routes/billing.js';
 import { emailRouter } from './routes/email.js';
 import { playRouter } from './routes/play.js';
 import { startCleanupJob } from './cleanup.js';
+import { startUsageJob } from './usage.js';
 
 await connectDb();
 await connectRedis();
@@ -17,12 +19,15 @@ const app = express();
 app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
 
 // Upload routes FIRST: chunks must arrive as a raw stream, before any JSON parser.
+app.use(billingWebhook);
 app.use(uploadsRouter);
 app.use(playRouter);
 app.use(accountsRouter);
 app.use(emailRouter);
+app.use(billingRouter);
 
 startCleanupJob();
+startUsageJob();
 
 app.listen(process.env.PORT, () => {
   console.log(`Gateway running on http://localhost:${process.env.PORT}`);
