@@ -180,6 +180,12 @@ uploadsRouter.get('/uploads/:cloud/:publicId', async (req, res) => {
 uploadsRouter.post('/uploads/:cloud/:publicId/complete', async (req, res) => {
   const video = await loadUpload(req, res);
   if (!video) return;
+  if (video.status === 'UPLOADED') {
+    // An earlier COMPLETE may have crashed before the job was queued: queue it again.
+    // Safe to repeat: the worker skips a video that is already READY.
+    await publish('video.uploaded', video.publicId, { cloudName: video.cloudName, publicId: video.publicId });
+    return res.json({ status: 'UPLOADED', publicId: video.publicId });
+  }
   if (video.status !== 'UPLOADING') return res.json({ status: video.status });
 
   const missing = missingChunks(video);

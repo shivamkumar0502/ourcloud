@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "test": "node --test tests/bugs.test.js",
     "dev": "node --watch --env-file=.env index.js"
   },
   "dependencies": {
     "kafkajs": "^2.2.4",
-    "mongoose": "^8.9.0",
+    "mongoose": "^9.13.6",
     "redis": "^4.7.0"
   }
 }

@@ -34,5 +34,8 @@ export async function checkUploadSignature(query) {
     return { status: 401, error: 'Invalid signature: the URL was changed' };
   }
 
+  // Record when the key was last used (don't wait for it)
+  ApiKey.updateOne({ _id: key._id }, { lastUsedAt: new Date() }).catch(() => {});
+
   return { ok: true };
 }

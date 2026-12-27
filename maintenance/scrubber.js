@@ -6,7 +6,7 @@ export function startScrubber({ requestCheck, log }) {
   const everyMinutes = Number(process.env.SCRUB_EVERY_MINUTES || 10);     // real systems: ~2 weeks
   const intervalMs = Number(process.env.SCRUB_INTERVAL_SECONDS || 5) * 1000;
 
-  setInterval(async () => {
+  const scrubOne = async () => {
     const cutoff = new Date(Date.now() - everyMinutes * 60 * 1000);
     const blob = await Blob.findOne({ $or: [{ lastCheckedAt: null }, { lastCheckedAt: { $lt: cutoff } }] })
       .sort({ lastCheckedAt: 1 })
@@ -16,5 +16,6 @@ export function startScrubber({ requestCheck, log }) {
       log(`scrubbing ${blob.key}`);
       await requestCheck(blob.key);
     }
-  }, intervalMs);   // one blob at a time: users' reads always come first
+  };
+  setInterval(() => scrubOne().catch((error) => log(`scrubber failed: ${error.message}`)), intervalMs);   // one blob at a time: users' reads always come first
 }

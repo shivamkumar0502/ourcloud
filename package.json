@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm test --prefix gateway && npm test --prefix maintenance && npm test --prefix storage-node && npm test --prefix processing-worker"
   },
   "keywords": [],
   "author": "",
