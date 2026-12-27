@@ -1,0 +1,97 @@
+/* The public home page. Blue is the "no signal" blue of an old TV. */
+.home {
+  --blue: #1f36ea;
+  --ink: #0c0f1c;
+  --paper: #f3f4f1;
+  --yellow: #ffd21f;
+  --teal: #2fe0d0;
+  --red: #ff5a4d;
+  --edge: clamp(1.25rem, 4.5vw, 4.5rem);
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+.home h1, .home h2 { font-stretch: 116%; font-weight: 640; letter-spacing: -0.025em; line-height: 1; text-wrap: balance; }
+.home h1 { font-size: clamp(2.7rem, 5.3vw, 5.4rem); }
+.home h2 { font-size: clamp(2.1rem, 3.9vw, 3.7rem); line-height: 1.04; }
+.home .copy > p { max-width: 31rem; margin-top: 1.4rem; }
+.home :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.home .btn {
+  display: inline-block; padding: 0.7rem 1.15rem; background: var(--yellow); color: var(--ink);
+  font-weight: 620; font-size: 1rem; line-height: 1.2; white-space: nowrap; cursor: pointer;
+}
+.home .btn:hover { background: #fff; }
+.home .btn.dark { background: var(--ink); color: #fff; }
+.home .btn.dark:hover { background: var(--blue); }
+
+/* ---------- Hero ---------- */
+.home .hero { background: var(--blue); color: #fff; min-height: 100svh; display: flex; flex-direction: column; overflow: hidden; }
+.home .bar { display: flex; align-items: center; gap: clamp(1rem, 2.2vw, 2rem); padding: 1.25rem var(--edge); font-size: 1rem; }
+.home .bar a:not(.btn):hover { text-decoration: underline; text-underline-offset: 0.3em; }
+.home .brand { font-size: 1.35rem; font-stretch: 116%; font-weight: 700; letter-spacing: -0.02em; margin-right: 1rem; }
+.home .push { flex: 1; }
+.home .hero-body { flex: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; padding-left: var(--edge); }
+.home .hero-text { padding: 2rem 0 4rem; position: relative; z-index: 1; }
+.home .hero-text > p { max-width: 30rem; margin-top: 1.6rem; }
+.home .stage { align-self: stretch; min-height: 30rem; position: relative; }
+.home .stage canvas { position: absolute; inset: 0; touch-action: pan-y; }
+.home .try { margin-top: 2.6rem; }
+.home #try-label { font-weight: 620; }
+.home .switches { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
+.home .switch { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 1rem 0.6rem 0.65rem; background: #fff; color: var(--ink); font-size: 1rem; font-weight: 620; cursor: pointer; }
+.home .knob { width: 1rem; height: 1.6rem; background: var(--zone); transform: translateY(-0.15rem); box-shadow: 0 0.3rem 0 var(--ink); transition: transform 0.12s, box-shadow 0.12s; }
+.home .zone-A { --zone: var(--yellow); } .home .zone-B { --zone: var(--teal); } .home .zone-C { --zone: var(--red); }
+.home .switch[aria-checked="false"] { background: #14207a; color: #fff; }
+.home .switch[aria-checked="false"] .knob { background: #5e6ac4; transform: translateY(0.1rem); box-shadow: 0 0 0 var(--ink); }
+.home .message { min-height: 3.2em; max-width: 27rem; margin-top: 1rem; }
+
+/* ---------- Uploads and playback ---------- */
+.home .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; padding: clamp(4.5rem, 10vw, 9rem) var(--edge); }
+.home .flip { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); padding-top: 0; }
+.home .flip .copy { order: 2; }
+.home .flip { scroll-margin-top: 5rem; }
+.home .chunks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.35rem; }
+.home .chunks span { aspect-ratio: 1; background: #dcdfe0; }
+.home .chunks .in { background: var(--blue); }
+.home .chunks .moving { background: var(--yellow); }
+.home .demo-foot { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-top: 1.25rem; font-variant-numeric: tabular-nums; }
+.home .frames { position: relative; aspect-ratio: 16 / 9; }
+.home .frame { position: absolute; left: 0; bottom: 0; aspect-ratio: 16 / 9; border: 2px solid var(--ink); background: var(--paper); transition: background-color 0.15s; }
+.home .frame span { position: absolute; top: 0.4rem; right: 0.6rem; font-size: 1rem; font-weight: 620; }
+.home .frame.on { background: var(--teal); }
+.home .sizes { margin-top: 2rem; border-top: 2px solid var(--ink); }
+.home .sizes button { display: grid; grid-template-columns: 4.5rem 1fr auto; width: 100%; padding: 0.75rem 0.6rem; text-align: left; border-bottom: 1px solid #b9bdc4; cursor: pointer; }
+.home .sizes button:hover { background: #e4e7e6; }
+.home .sizes button[aria-pressed="true"] { background: var(--teal); }
+
+/* ---------- Developers and the end ---------- */
+.home .developers { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; padding: clamp(4.5rem, 9vw, 8rem) var(--edge); background: var(--yellow); }
+.home pre { overflow-x: auto; padding: clamp(1.25rem, 2.5vw, 2.25rem); background: var(--ink); color: #f3f4f1; font: 0.95rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.home .end { background: var(--blue); color: #fff; padding: clamp(4.5rem, 10vw, 9rem) var(--edge) 2rem; }
+.home .end .btn { margin-top: 2rem; }
+.home .end p { margin-top: clamp(4rem, 9vw, 8rem); font-size: 1rem; }
+.home .end a:not(.btn) { text-decoration: underline; text-underline-offset: 0.25em; }
+
+@media (max-width: 900px) {
+  .home { font-size: 1.0625rem; }
+  .home .wide { display: none; }
+  .home .row, .home .flip, .home .developers, .home .hero-body { grid-template-columns: minmax(0, 1fr); }
+  .home .hero-body { padding-right: var(--edge); }
+  .home .hero-text { display: contents; }
+  .home .hero-text h1 { order: 1; margin-top: 1.5rem; }
+  .home .stage { order: 2; min-height: 0; height: 92vw; max-height: 34rem; margin: 0.5rem calc(var(--edge) * -1) 0; }
+  .home .try { order: 3; margin-top: 0; }
+  .home .hero-text > p { order: 4; margin: 0.5rem 0 3.5rem; }
+  .home .flip .copy { order: 0; }
+  .home .frame span { top: 0.1rem; right: 0.3rem; font-size: 0.8rem; }
+}
+@media (max-width: 480px) {
+  .home .bar { gap: 0.9rem; }
+  .home .brand { margin-right: 0; }
+  .home .demo-foot { flex-direction: column; align-items: flex-start; }
+  .home .switch { padding-right: 0.75rem; }
+}
+@media (prefers-reduced-motion: no-preference) { html:has(.home) { scroll-behavior: smooth; } }

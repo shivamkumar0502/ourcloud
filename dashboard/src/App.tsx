@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router';
+import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { useAuth } from './auth';
 import { Layout } from './components/Layout';
@@ -10,6 +11,8 @@ import { Videos } from './pages/Videos';
 import { Upload } from './pages/Upload';
 import { UploadProvider } from './upload';
 
+const Home = lazy(() => import('./home/Home'));   // the public page: people inside the dashboard never download it
+
 // Pages for logged-in people only
 function RequireLogin({ children }: { children: ReactNode }) {
   const { session } = useAuth();
@@ -19,17 +22,18 @@ function RequireLogin({ children }: { children: ReactNode }) {
 // Login/Signup: if already logged in, go to the dashboard
 function GuestOnly({ children }: { children: ReactNode }) {
   const { session } = useAuth();
-  return session ? <Navigate to="/" replace /> : <>{children}</>;
+  return session ? <Navigate to="/dashboard" replace /> : <>{children}</>;
 }
 
 export function App() {
   return (
     <Routes>
+      <Route path="/" element={<Suspense fallback={null}><Home /></Suspense>} />
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
 
       <Route element={<RequireLogin><UploadProvider><Layout /></UploadProvider></RequireLogin>}>
-        <Route path="/" element={<Overview />} />
+        <Route path="/dashboard" element={<Overview />} />
         <Route path="/upload" element={<Upload />} />
         <Route path="/videos" element={<Videos />} />
         <Route path="/keys" element={<Keys />} />

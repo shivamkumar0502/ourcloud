@@ -38,7 +38,7 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?
 export function Input({ label, hint, ...props }: InputProps) {
   return (
     <label className="block">
-      <span className="text-xs uppercase tracking-widest text-neutral-500">{label}</span>
+      <span className="text-sm text-neutral-500">{label}</span>
       <input
         className="mt-2 w-full border border-neutral-800 bg-black px-3 py-2.5 text-white outline-none transition placeholder:text-neutral-700 focus:border-white"
         {...props}
@@ -76,7 +76,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
   return (
     <button
       type="button"
-      className="shrink-0 text-xs uppercase tracking-widest text-neutral-500 transition hover:text-white"
+      className="shrink-0 text-sm text-neutral-500 transition hover:text-white"
       onClick={async () => {
         await navigator.clipboard.writeText(text);
         setCopied(true);
@@ -92,7 +92,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
 export function SecretLine({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-xs uppercase tracking-widest text-neutral-500">{label}</p>
+      <p className="text-sm text-neutral-500">{label}</p>
       <div className="mt-2 flex items-center gap-4 border border-neutral-800 bg-neutral-950 px-3 py-2.5">
         <code className="flex-1 break-all font-mono text-sm">{value}</code>
         <CopyButton text={value} />
