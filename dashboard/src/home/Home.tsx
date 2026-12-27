@@ -162,6 +162,47 @@ function Playback() {
   );
 }
 
+const GITHUB = 'https://github.com/shivamkumar0502';
+
+function Footer({ loggedIn }: { loggedIn: boolean }) {
+  return (
+    <footer className="footer">
+      <div className="footer-about">
+        <Logo />
+        <p>Video hosting that survives losing a whole storage zone. Designed and built by Shivam Kumar.</p>
+      </div>
+      <nav aria-label="Product">
+        <h3>Product</h3>
+        <a href="#uploads">Uploads</a>
+        <a href="#playback">Playback</a>
+        <a href="#developers">Developers</a>
+      </nav>
+      <nav aria-label="Account">
+        <h3>Account</h3>
+        {loggedIn ? (
+          <>
+            <Link to="/dashboard">Dashboard</Link>
+            <Link to="/videos">Videos</Link>
+            <Link to="/keys">API keys</Link>
+          </>
+        ) : (
+          <>
+            <Link to="/signup">Create account</Link>
+            <Link to="/login">Log in</Link>
+          </>
+        )}
+      </nav>
+      <nav aria-label="GitHub">
+        <h3>GitHub</h3>
+        <a href={GITHUB} target="_blank" rel="noreferrer">shivamkumar0502</a>
+        <a href={`${GITHUB}/ourcloud`} target="_blank" rel="noreferrer">Source code</a>
+        <a href={`${GITHUB}/ourcloud/issues`} target="_blank" rel="noreferrer">Report a problem</a>
+      </nav>
+      <p className="footer-end">© {new Date().getFullYear()} Shivam Kumar</p>
+    </footer>
+  );
+}
+
 const CODE = `import { createUploadUrl, newPublicId } from './sdk/index.js';
 
 app.post('/api/upload-url', (req, res) => {
@@ -195,11 +236,11 @@ export default function Home() {
           <pre tabIndex={0} aria-label="Example: create an upload link in Express"><code>{CODE}</code></pre>
         </section>
       </main>
-      <footer className="end">
+      <section className="end">
         <h2>Put your first video online</h2>
         <Link to={session ? '/upload' : '/signup'} className="btn">{session ? 'Upload a video' : 'Create account'}</Link>
-        <p>ourcloud, built by Shivam Kumar. <a href="https://github.com/shivamkumar0502/ourcloud">Source code on GitHub</a></p>
-      </footer>
+      </section>
+      <Footer loggedIn={Boolean(session)} />
     </div>
   );
 }
