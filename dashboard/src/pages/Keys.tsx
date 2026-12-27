@@ -52,6 +52,11 @@ export function Keys() {
     (a, b) => Number(a.status === 'revoked') - Number(b.status === 'revoked') || b.createdAt.localeCompare(a.createdAt),
   );
 
+  const envExample = `# .env on YOUR server (never in the browser)
+CLOUD_NAME=${session?.cloudName}
+API_KEY=ak_...      # from an upload key above
+API_SECRET=sk_...   # shown only once, when you create the key`;
+
   return (
     <>
       <PageHeader title="API Keys" description="Credentials for your servers. Never put a secret in a browser or an app." />
@@ -75,7 +80,7 @@ export function Keys() {
 
       {/* Create */}
       <Card>
-        <p className="text-xs uppercase tracking-widest text-neutral-500">New key</p>
+        <p className="text-sm text-neutral-500">New key</p>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           {ROLES.map((r) => (
             <button
@@ -99,7 +104,7 @@ export function Keys() {
       {/* List */}
       <div className="mt-10 overflow-x-auto border border-neutral-800">
         <div className="min-w-[720px]">
-        <div className="grid grid-cols-[1fr_90px_90px_120px_80px] gap-4 border-b border-neutral-800 px-5 py-3 text-xs uppercase tracking-widest text-neutral-500">
+        <div className="grid grid-cols-[1fr_90px_90px_120px_80px] gap-4 border-b border-neutral-800 px-5 py-3 text-sm text-neutral-500">
           <span>Key</span>
           <span>Role</span>
           <span>Status</span>
@@ -128,7 +133,7 @@ export function Keys() {
               <span className="text-neutral-400">{timeAgo(k.lastUsedAt)}</span>
               <span className="text-right">
                 {!revoked && (
-                  <button onClick={() => revoke(k.apiKey)} className="text-xs uppercase tracking-widest text-neutral-500 hover:text-white">
+                  <button onClick={() => revoke(k.apiKey)} className="text-sm text-neutral-500 hover:text-white">
                     Revoke
                   </button>
                 )}
@@ -138,6 +143,15 @@ export function Keys() {
         })}
         </div>
       </div>
+
+      <section className="mt-12">
+        <h2 className="text-lg font-medium">Upload from your own app</h2>
+        <p className="mb-5 mt-2 max-w-xl text-sm text-neutral-400">
+          Create an upload key, put it in your server's .env, and let your server sign upload links with the SDK.
+          The folder aman-demo in the project is a complete example.
+        </p>
+        <CodeBlock code={envExample} />
+      </section>
     </>
   );
 }

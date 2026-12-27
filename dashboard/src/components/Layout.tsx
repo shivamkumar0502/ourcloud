@@ -4,7 +4,7 @@ import { useUpload } from '../upload';
 import { Logo } from './ui';
 
 const links = [
-  { to: '/', label: 'Overview', end: true },
+  { to: '/dashboard', label: 'Overview', end: true },
   { to: '/upload', label: 'Upload', end: false },
   { to: '/videos', label: 'Videos', end: false },
   { to: '/keys', label: 'API Keys', end: false },
@@ -12,7 +12,7 @@ const links = [
 
 // Shown on every other page while an upload is running, so nobody loses sight of it
 function UploadStatus() {
-  const { state } = useUpload();
+  const { state, reset } = useUpload();
   const { pathname } = useLocation();
   if (state.phase === 'idle' || pathname === '/upload') return null;
 
@@ -26,13 +26,18 @@ function UploadStatus() {
   }[state.phase];
 
   return (
-    <Link to="/upload" className="fixed bottom-4 right-4 z-40 w-72 max-w-[calc(100vw-2rem)] border border-neutral-600 bg-black p-4 transition hover:border-white">
+    <div className="fixed bottom-4 right-4 z-40 flex w-72 max-w-[calc(100vw-2rem)] items-start border border-neutral-600 bg-black">
+    <Link to="/upload" className="min-w-0 flex-1 p-4 transition hover:bg-neutral-900">
       <p className="truncate text-sm font-medium">{state.fileName}</p>
       <p className="mt-1 text-xs tabular-nums text-neutral-400">{text}</p>
       {(state.phase === 'uploading' || state.phase === 'paused') && (
         <div className="mt-3 h-1 bg-neutral-800"><div className="h-full bg-white" style={{ width: `${percent}%` }} /></div>
       )}
     </Link>
+    {(state.phase === 'ready' || state.phase === 'failed') && (
+      <button onClick={reset} aria-label="Close" className="p-4 text-neutral-400 hover:text-white">✕</button>
+    )}
+    </div>
   );
 }
 
@@ -44,7 +49,7 @@ export function Layout() {
       {/* A sidebar on computers, a bar at the top on phones */}
       <aside className="border-b border-neutral-800 px-4 pt-4 md:sticky md:top-0 md:flex md:h-screen md:w-60 md:shrink-0 md:flex-col md:border-b-0 md:border-r md:p-6">
         <div className="flex items-center justify-between">
-          <Logo />
+          <Link to="/" aria-label="ourcloud home page"><Logo /></Link>
           <button onClick={logout} className="text-sm text-neutral-400 hover:text-white md:hidden">Log out</button>
         </div>
 

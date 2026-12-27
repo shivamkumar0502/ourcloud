@@ -3,11 +3,17 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react
 import type { VideoStatus } from '../api';
 
 // ---------- Logo ----------
+// A play button cut into nine equal pieces. The five white ones are enough to play a video:
+// exactly how ourcloud stores it. The files for other uses are in /brand.
 export function Logo() {
   return (
-    <div className="font-mono text-lg font-bold tracking-tight">
-      ourcloud<span className="animate-pulse text-neutral-600">_</span>
-    </div>
+    <span className="inline-flex items-center gap-2.5">
+      <svg viewBox="0 0 52 60" className="h-6 w-auto" aria-hidden="true">
+        <path fill="currentColor" d="M0.95 1.65L0.95 18.35L15.42 10.00ZM0.95 21.65L0.95 38.35L15.42 30.00ZM0.95 41.65L0.95 58.35L15.42 50.00ZM16.37 11.65L16.37 28.35L1.90 20.00ZM16.37 31.65L16.37 48.35L1.90 40.00Z" />
+        <path fill="currentColor" opacity=".5" d="M18.27 11.65L18.27 28.35L32.74 20.00ZM18.27 31.65L18.27 48.35L32.74 40.00ZM33.69 21.65L33.69 38.35L19.22 30.00ZM35.59 21.65L35.59 38.35L50.06 30.00Z" />
+      </svg>
+      <span className="text-xl font-[680] leading-none tracking-tight [font-stretch:116%]">ourcloud</span>
+    </span>
   );
 }
 
@@ -38,7 +44,7 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?
 export function Input({ label, hint, ...props }: InputProps) {
   return (
     <label className="block">
-      <span className="text-xs uppercase tracking-widest text-neutral-500">{label}</span>
+      <span className="text-sm text-neutral-500">{label}</span>
       <input
         className="mt-2 w-full border border-neutral-800 bg-black px-3 py-2.5 text-white outline-none transition placeholder:text-neutral-700 focus:border-white"
         {...props}
@@ -57,7 +63,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-6 border-b border-neutral-800 pb-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight [font-stretch:112%]">{title}</h1>
         {description && <p className="mt-2 text-sm text-neutral-500">{description}</p>}
       </div>
       {action}
@@ -76,7 +82,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
   return (
     <button
       type="button"
-      className="shrink-0 text-xs uppercase tracking-widest text-neutral-500 transition hover:text-white"
+      className="shrink-0 text-sm text-neutral-500 transition hover:text-white"
       onClick={async () => {
         await navigator.clipboard.writeText(text);
         setCopied(true);
@@ -92,7 +98,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
 export function SecretLine({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-xs uppercase tracking-widest text-neutral-500">{label}</p>
+      <p className="text-sm text-neutral-500">{label}</p>
       <div className="mt-2 flex items-center gap-4 border border-neutral-800 bg-neutral-950 px-3 py-2.5">
         <code className="flex-1 break-all font-mono text-sm">{value}</code>
         <CopyButton text={value} />
