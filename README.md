@@ -17,6 +17,26 @@ npm test
 
 Open http://localhost:5173
 
+## Upload from your own app
+
+Your server signs a link, and the browser uploads straight to ourcloud. `aman-demo` is a complete example.
+
+```js
+import { createUploadUrl, newPublicId } from './sdk/index.js';
+
+app.post('/api/upload-url', (req, res) => {
+  const uploadUrl = createUploadUrl({
+    gatewayUrl: process.env.GATEWAY_URL,
+    cloudName: process.env.CLOUD_NAME,
+    apiKey: process.env.API_KEY,
+    apiSecret: process.env.API_SECRET,
+    publicId: newPublicId(),
+    maxBytes: req.body.fileSize,
+  });
+  res.json({ uploadUrl });
+});
+```
+
 ## Private videos
 
 A private video plays only with a link that your server signs. Create a `read` key on the API Keys page, then:

@@ -41,8 +41,8 @@
 .home .switch[aria-checked="false"] .knob { background: #4a4a4a; transform: translateY(0.1rem); box-shadow: none; }
 .home .message { min-height: 3.2em; max-width: 27rem; margin-top: 1rem; }
 
-/* ---------- Uploads, playback, developers ---------- */
-.home .row, .home .developers { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; padding: clamp(4.5rem, 9vw, 8rem) var(--edge); }
+/* ---------- Uploads and playback ---------- */
+.home .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; padding: clamp(4.5rem, 9vw, 8rem) var(--edge); }
 .home .flip { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
 .home .flip .copy { order: 2; }
 .home .chunks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.35rem; }
@@ -58,7 +58,6 @@
 .home .sizes button { display: grid; grid-template-columns: 4.5rem 1fr auto; width: 100%; padding: 0.75rem 0.6rem; text-align: left; border-bottom: 1px solid var(--line); cursor: pointer; }
 .home .sizes button:hover { background: #1c1c1c; }
 .home .sizes button[aria-pressed="true"] { background: #fff; color: #000; }
-.home pre { overflow-x: auto; padding: clamp(1.25rem, 2.5vw, 2.25rem); border: 1px solid #4a4a4a; color: #e6e6e6; font: 0.95rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 
 /* ---------- Pricing: one table with three columns, not three boxes ---------- */
 .home .pricing { padding: clamp(4.5rem, 9vw, 8rem) var(--edge); }
@@ -92,7 +91,7 @@
 @media (max-width: 900px) {
   .home { font-size: 1.0625rem; }
   .home .wide { display: none; }
-  .home .row, .home .flip, .home .developers { grid-template-columns: minmax(0, 1fr); }
+  .home .row, .home .flip { grid-template-columns: minmax(0, 1fr); }
   .home .hero-body { display: grid; grid-template-columns: minmax(0, 1fr); }
   .home .hero-text { display: contents; }
   .home .hero-text h1 { order: 1; margin-top: 1.5rem; }
