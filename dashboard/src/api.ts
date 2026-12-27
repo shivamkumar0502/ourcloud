@@ -5,7 +5,7 @@ export type VideoStatus = 'UPLOADING' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'F
 
 export type Session = { token: string; cloudName: string; expiresAt: string };
 export type Visibility = 'public' | 'private';
-export type Me = { cloudName: string; email: string; role: 'owner' | 'admin' | 'editor'; emailVerified: boolean; plan: { id: 'free' | 'starter' | 'pro'; name: string }; storage: Meter & { maxUpload: number }; streaming: Meter; videos: { ready: number; inProgress: number; failed: number } };
+export type Me = { cloudName: string; email: string; role: 'owner' | 'admin' | 'editor'; emailVerified: boolean; plan: { id: 'free' | 'starter' | 'pro' | 'business'; name: string }; storage: Meter & { maxUpload: number }; streaming: Meter & { extra: number }; videos: { ready: number; inProgress: number; failed: number } };
 export type Meter = { used: number; limit: number };
 export type ApiKeyRow = { apiKey: string; role: Role; status: 'active' | 'revoked'; lastUsedAt?: string; createdAt: string };
 export type NewKey = { apiKey: string; apiSecret: string; role: Role; warning: string };

@@ -146,4 +146,5 @@ After that customers use `npm install ourcloud-sdk` and `import ... from 'ourclo
 
 See `gateway/.env.example`: upload limits, payments (Razorpay) and email (SMTP).
 See `processing-worker/.env.example` for AI subtitles.
-Prices and limits of the plans are in `shared/plans.json`.
+Prices and limits of the plans are in `shared/plans.json`, the extra streaming pack in `shared/extra.json`. The home page, the
+Billing page and the Gateway all read these files, so a change there is enough. Then run `npm start` again.

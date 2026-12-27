@@ -10,7 +10,8 @@ export function defineModels(mongoose) {
     tokenVersion: { type: Number, default: 0 },
     emailVerifiedAt: Date,
     storageLimitGb: Number,              // empty = the limit of the plan
-    plan: { type: String, enum: ['free', 'starter', 'pro'], default: 'free' },
+    plan: { type: String, enum: ['free', 'starter', 'pro', 'business'], default: 'free' },
+    extraBytes: { type: Number, default: 0 },   // bought streaming that is left. Never runs out by time
     planExpiresAt: Date,                 // the last paid day
     paidOrders: [String],                // orders already added to planExpiresAt, so none counts twice
   }, { timestamps: true }));
@@ -91,7 +92,8 @@ export function defineModels(mongoose) {
     const Payment = mongoose.models.Payment || mongoose.model('Payment', new Schema({
     cloudName: { type: String, required: true, index: true },
     plan: { type: String, required: true },
-    period: { type: String, enum: ['monthly', 'yearly'], required: true },
+    period: { type: String, enum: ['monthly', 'yearly'] },
+    gb: Number,                                            // plan "extra": how much streaming was bought
     amount: { type: Number, required: true },              // in paise
     orderId: { type: String, required: true, unique: true },
     paymentId: String,
@@ -100,7 +102,7 @@ export function defineModels(mongoose) {
   }, { timestamps: true }));
 
   // Streamed bytes per account and month
-  const usageSchema = new Schema({ cloudName: String, month: String, bytes: { type: Number, default: 0 }, subtitleMinutes: { type: Number, default: 0 } });
+  const usageSchema = new Schema({ cloudName: String, month: String, bytes: { type: Number, default: 0 }, extraUsed: { type: Number, default: 0 }, subtitleMinutes: { type: Number, default: 0 } });
   usageSchema.index({ cloudName: 1, month: 1 }, { unique: true });
   const Usage = mongoose.models.Usage || mongoose.model('Usage', usageSchema);
 

@@ -86,6 +86,8 @@ test('the price comes from us, never from the browser', async () => {
   const res = await post('/billing/order', { plan: 'pro', period: 'yearly', amount: 1 });
   assert.equal(res.status, 201);
   assert.equal(orders[0].amount, 999000);
+  assert.equal((await post('/billing/order', { plan: 'business', period: 'monthly' })).status, 201);
+  assert.equal(orders[1].amount, 399900);
   assert.ok(orders[0].receipt.length <= 40);
   for (const plan of ['free', 'constructor', undefined, { $ne: 1 }]) assert.equal((await post('/billing/order', { plan, period: 'monthly' })).status, 400);
 });
@@ -164,8 +166,8 @@ test('streaming stops at the limit on Free, and 20% later on paid plans', async 
   used = 19 * GB; assert.equal(await ask(), true);
   used = 21 * GB; assert.equal(await ask(), false);
   Object.assign(account, { plan: 'starter', planExpiresAt: new Date(Date.now() + DAY) });
-  used = 290 * GB; assert.equal(await ask(), true);
-  used = 301 * GB; assert.equal(await ask(), false);
+  used = 89 * GB; assert.equal(await ask(), true);
+  used = 91 * GB; assert.equal(await ask(), false);
 });
 
 test('counted bytes survive a database error', async () => {
@@ -178,4 +180,45 @@ test('counted bytes survive a database error', async () => {
   await flushUsage();
   await flushUsage();
   assert.equal(saved, 150);
+});
+
+test('extra streaming: only for paid plans, counted once, at our price', async () => {
+  assert.equal((await post('/billing/order', { plan: 'extra' })).status, 409);
+  Object.assign(account, { plan: 'starter', planExpiresAt: new Date(Date.now() + DAY), extraBytes: 0 });
+  const created = mock.method(Payment, 'create', async () => {});
+  assert.equal((await post('/billing/order', { plan: 'extra', gb: 9999, amount: 1 })).status, 201);
+  assert.equal(orders[0].amount, 39900);
+  assert.equal(created.mock.calls[0].arguments[0].gb, 100);
+
+  Object.assign(order, { plan: 'extra', gb: 100, amount: 39900 });
+  payments.get('pay_1').amount = 39900;
+  mock.method(Account, 'updateOne', async (filter, change) => {
+    if (account.paidOrders.includes(filter.paidOrders.$ne)) return { modifiedCount: 0 };
+    account.paidOrders.push(change.$push.paidOrders);
+    account.extraBytes += change.$inc.extraBytes;
+    return { modifiedCount: 1 };
+  });
+  assert.deepEqual((await Promise.all([verify(), webhook(captured()), verify()])).map((r) => r.status), [200, 200, 200]);
+  assert.equal(account.extraBytes, 100 * 1024 ** 3);
+  assert.equal(account.plan, 'starter');
+});
+
+test('extra streaming is used only beyond the plan, and never for older traffic', async () => {
+  const GB = 1024 ** 3;
+  Object.assign(account, { cloudName: 'extra-app', plan: 'starter', planExpiresAt: new Date(Date.now() + DAY), extraBytes: 10 * GB });
+  const usage = { bytes: 70 * GB, extraUsed: 0 };                          // Starter has 75 GB
+  mock.method(Usage, 'findOne', () => ({ lean: async () => ({ ...usage }) }));
+  mock.method(Usage, 'updateOne', async (_, change) => { for (const [k, v] of Object.entries(change.$inc)) usage[k] += v; return { modifiedCount: 1 }; });
+  mock.method(Account, 'updateOne', async (_, change) => { account.extraBytes += change.$inc.extraBytes; });
+  const stream = async (gb) => { countBytes('extra-app', gb * GB); await flushUsage(); forgetAnswer('extra-app'); return Math.round(account.extraBytes / GB); };
+  assert.equal(await stream(4), 10);                                       // 74: still inside the plan
+  assert.equal(await stream(5), 6);                                        // 79: four beyond it
+  account.plan = 'free';                                                   // the plan ends: 59 GB are now beyond the limit
+  assert.equal(await stream(1), 5);                                        // but only what was streamed now counts
+  account.plan = 'starter';
+  usage.bytes = 75 * 1.2 * GB + usage.extraUsed + account.extraBytes - 1;
+  assert.equal(await mayStream('extra-app'), true);
+  usage.bytes += 2;
+  forgetAnswer('extra-app');
+  assert.equal(await mayStream('extra-app'), false);
 });

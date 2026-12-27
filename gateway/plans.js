@@ -2,6 +2,8 @@ import fs from 'node:fs';
 
 // Prices are in rupees. The dashboard and the home page read the same file.
 export const PLANS = JSON.parse(fs.readFileSync(new URL('../shared/plans.json', import.meta.url), 'utf8'));
+// More streaming for a paid plan that is used up: { gb, rupees }
+export const EXTRA = JSON.parse(fs.readFileSync(new URL('../shared/extra.json', import.meta.url), 'utf8'));
 
 const DAY = 24 * 3600 * 1000;
 export const GRACE_MS = 7 * DAY;            // after the last paid day everything keeps working for a week

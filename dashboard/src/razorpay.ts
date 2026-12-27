@@ -34,7 +34,7 @@ export async function payWithRazorpay(order: Order) {
       amount: order.amount,
       currency: order.currency,
       name: 'ourcloud',
-      description: `${order.name} plan`,
+      description: order.name,
       order_id: order.orderId,
       prefill: { email: order.email },
       theme: { color: '#000000' },
