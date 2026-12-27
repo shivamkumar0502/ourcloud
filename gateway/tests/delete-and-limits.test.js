@@ -8,7 +8,7 @@ process.env.JWT_SECRET = 'test-secret';
 process.env.KAFKA_BROKER = 'localhost:1';
 process.env.UPLOADS_PER_HOUR = '3';
 
-const { Account, Video, Blob } = await import('../db.js');
+const { Account, Video, VideoDay, Blob } = await import('../db.js');
 const { cluster, redis } = await import('../cluster.js');
 const { createLoginToken } = await import('../session.js');
 const { hashPassword } = await import('../crypto.js');
@@ -87,6 +87,7 @@ test('files on a node that is away are deleted later, and never forgotten', asyn
   mock.method(Blob, 'find', () => ({ lean: async () => [...blobs] }));
   mock.method(Blob, 'deleteOne', async ({ _id }) => { blobs.splice(blobs.findIndex((b) => b._id === _id), 1); });
   mock.method(Blob, 'deleteMany', async () => {});
+  mock.method(VideoDay, 'deleteMany', async () => {});
   mock.method(Video, 'findById', () => ({ lean: async () => ({ deletedAt: new Date(Date.now() - 10 * 60 * 1000) }) }));
   const removeRecord = mock.method(Video, 'deleteOne', async () => {});
   const video = { _id: 9, cloudName: 'c', publicId: 'v' };

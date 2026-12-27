@@ -5,6 +5,8 @@ import { connectKafka } from './kafka.js';
 import { accountsRouter } from './routes/accounts.js';
 import { uploadsRouter } from './routes/uploads.js';
 import { billingRouter, billingWebhook } from './routes/billing.js';
+import { libraryRouter } from './routes/library.js';
+import { statsRouter } from './routes/stats.js';
 import { emailRouter } from './routes/email.js';
 import { playRouter } from './routes/play.js';
 import { startCleanupJob } from './cleanup.js';
@@ -21,10 +23,12 @@ app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
 // Upload routes FIRST: chunks must arrive as a raw stream, before any JSON parser.
 app.use(billingWebhook);
 app.use(uploadsRouter);
+app.use(statsRouter);
 app.use(playRouter);
 app.use(accountsRouter);
 app.use(emailRouter);
 app.use(billingRouter);
+app.use(libraryRouter);
 
 startCleanupJob();
 startUsageJob();

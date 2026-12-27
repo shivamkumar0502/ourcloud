@@ -30,14 +30,25 @@ export function newPublicId(prefix = 'vid') {
 
 // Creates a link to watch a PRIVATE video. Runs on your server only, after YOU checked that this person may watch.
 // Needs a "read" or "admin" key. Anyone who has the link can watch until it expires, so keep the time short.
-export function createPlayUrl({ gatewayUrl, cloudName, apiKey, apiSecret, publicId, expiresInSeconds = 6 * 3600 }) {
+export function createPlayUrl({ gatewayUrl, cloudName, apiKey, apiSecret, publicId, viewer, expiresInSeconds = 6 * 3600 }) {
   const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
-  const token = createPlayToken({ cloud: cloudName, publicId, signer: apiKey, expires, secret: apiSecret });
+  const token = createPlayToken({ cloud: cloudName, publicId, signer: apiKey, expires, viewer, secret: apiSecret });
   return `${gatewayUrl}/play/${cloudName}/${publicId}/s/${token}/master.m3u8`;
 }
 
 // The token is part of the PATH (not ?token=...), so the player's requests for playlists and segments carry it too
-export function createPlayToken({ cloud, publicId, signer, expires, secret }) {
-  const signature = createSignature({ action: 'play', cloud, public_id: publicId, signer, expires }, secret);
-  return `${expires}.${signer}.${signature}`;
+// viewer: the name or phone number that the ourcloud player shows moving over the video. It is signed too,
+// so nobody can remove or change it in the link.
+export function createPlayToken({ cloud, publicId, signer, expires, viewer, secret }) {
+  const name = viewer ? Buffer.from(String(viewer).slice(0, 60)).toString('base64url') : '';
+  const signature = createSignature({ action: 'play', cloud, public_id: publicId, signer, expires, ...(name && { viewer: name }) }, secret);
+  return `${expires}.${signer}.${signature}${name && `.${name}`}`;
+}
+
+// The address of the ready-made player, for <iframe src="...">. Runs on your server only.
+// Private videos need it. Public videos need it only for a watermark (viewer).
+export function createEmbedUrl({ appUrl, cloudName, apiKey, apiSecret, publicId, viewer, expiresInSeconds = 6 * 3600 }) {
+  const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  const token = createPlayToken({ cloud: cloudName, publicId, signer: apiKey, expires, viewer, secret: apiSecret });
+  return `${appUrl}/embed/${cloudName}/${publicId}#${token}`;
 }

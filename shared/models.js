@@ -39,6 +39,7 @@ export function defineModels(mongoose) {
     cloudName: { type: String, required: true },
     publicId: { type: String, required: true },
     visibility: { type: String, enum: ['public', 'private'], default: 'public' },
+    folderId: Schema.Types.ObjectId,     // empty = in no folder
     title: String,                       // the original file name (dashboard uploads)
     status: { type: String, enum: ['UPLOADING', 'UPLOADED', 'PROCESSING', 'READY', 'FAILED', 'DELETING'], default: 'UPLOADING' },
     totalSize: Number,
@@ -54,6 +55,7 @@ export function defineModels(mongoose) {
     deletedAt: Date,
   }, { timestamps: true });
   videoSchema.index({ cloudName: 1, publicId: 1 }, { unique: true });
+  videoSchema.index({ cloudName: 1, folderId: 1, _id: -1 });
   const Video = mongoose.models.Video || mongoose.model('Video', videoSchema);
 
   // NEW (Modules 8–11): WHERE every stored thing lives. Our "location table".
@@ -99,5 +101,22 @@ export function defineModels(mongoose) {
   usageSchema.index({ cloudName: 1, month: 1 }, { unique: true });
   const Usage = mongoose.models.Usage || mongoose.model('Usage', usageSchema);
 
-  return { Account, ApiKey, EmailToken, Payment, Usage, Video, Blob };
+  // A course, a class, a subject: one level is enough
+  const folderSchema = new Schema({ cloudName: { type: String, required: true }, name: { type: String, required: true } }, { timestamps: true });
+  folderSchema.index({ cloudName: 1, name: 1 }, { unique: true });
+  const Folder = mongoose.models.Folder || mongoose.model('Folder', folderSchema);
+
+  // How one video was watched on one day. Only totals: nothing here says WHO watched.
+  const videoDaySchema = new Schema({
+    cloudName: String,
+    publicId: String,
+    day: String,                         // "2026-12-27", Indian time
+    views: { type: Number, default: 0 },
+    seconds: { type: Number, default: 0 },
+    parts: { type: Map, of: Number },    // "0".."19": how many views reached this twentieth of the video
+  });
+  videoDaySchema.index({ cloudName: 1, publicId: 1, day: 1 }, { unique: true });
+  const VideoDay = mongoose.models.VideoDay || mongoose.model('VideoDay', videoDaySchema);
+
+  return { Account, ApiKey, EmailToken, Folder, Payment, Usage, Video, VideoDay, Blob };
 }

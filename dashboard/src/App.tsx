@@ -9,6 +9,8 @@ import { Overview } from './pages/Overview';
 import { Keys } from './pages/Keys';
 import { Billing } from './pages/Billing';
 import { Videos } from './pages/Videos';
+import { VideoDetail } from './pages/VideoDetail';
+import { Embed } from './pages/Embed';
 import { Upload } from './pages/Upload';
 import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/EmailLinks';
 import { UploadProvider } from './upload';
@@ -31,6 +33,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<Suspense fallback={null}><Home /></Suspense>} />
+      <Route path="/embed/:cloud/:publicId" element={<Embed />} />
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
 
@@ -42,6 +45,7 @@ export function App() {
         <Route path="/dashboard" element={<Overview />} />
         <Route path="/upload" element={<Upload />} />
         <Route path="/videos" element={<Videos />} />
+        <Route path="/videos/:publicId" element={<VideoDetail />} />
         <Route path="/billing" element={<Billing />} />
         <Route path="/keys" element={<Keys />} />
       </Route>

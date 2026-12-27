@@ -30,10 +30,12 @@ type Saved = StartedUpload & { fileName: string; fileSize: number };
 type Job = Saved & { file: File };
 type Status = { status: VideoStatus; missing: number[]; renditions: string[]; error?: string };
 
+export type UploadOptions = { visibility: Visibility; folderId?: string };
+
 type UploadValue = {
   state: UploadState;
   unfinished: Saved | null;    // an upload that a page refresh interrupted
-  start: (file: File, visibility: Visibility) => void;
+  start: (file: File, options: UploadOptions) => void;
   pause: () => void;
   resume: () => void;
   reset: () => void;
@@ -209,7 +211,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   }
 
   // ---------- The whole upload. Also used by Resume: the Gateway tells us what is missing ----------
-  async function run(file: File, visibility: Visibility = 'public') {
+  async function run(file: File, options: UploadOptions = { visibility: 'public' }) {
     controller.current?.abort();
     const mine = new AbortController();
     controller.current = mine;
@@ -219,7 +221,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     patch({ phase: 'uploading', error: '', speed: 0 });
     try {
       if (!job.current) {
-        const started = await api<StartedUpload>('/videos', { method: 'POST', body: { totalSize: file.size, title: file.name, visibility } });
+        const started = await api<StartedUpload>('/videos', { method: 'POST', body: { totalSize: file.size, title: file.name.replace(/\.[a-z0-9]{2,4}$/i, ''), ...options } });
         if (signal.aborted) return;
         const saved: Saved = { ...started, fileName: file.name, fileSize: file.size };
         sessionStorage.setItem(SAVED_KEY, JSON.stringify(saved));
@@ -262,7 +264,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   const value: UploadValue = {
     state,
     unfinished,
-    start: (file, visibility) => {
+    start: (file, options) => {
       if (!file.size) return setState({ ...IDLE, error: 'This file is empty.' });
       if (file.type && !file.type.startsWith('video/')) return setState({ ...IDLE, error: 'Please choose a video file.' });
       if (!window.crypto?.subtle) return setState({ ...IDLE, error: 'Uploads need a secure page: open the dashboard with https:// or on localhost.' });
@@ -272,7 +274,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       if (!same) forget();
       setUnfinished(null);
       setState({ ...IDLE, fileName: file.name, size: file.size });
-      void run(file, visibility);
+      void run(file, options);
     },
     pause: () => {
       controller.current?.abort();

@@ -14,7 +14,7 @@ export function ownerPlayToken(cloud, publicId) {
 
 // Returns '' if this token may watch this video, or the reason why not
 export async function checkPlayToken(token, cloud, publicId) {
-  const [expires, signer, signature, more] = String(token ?? '').split('.');
+  const [expires, signer, signature, name, more] = String(token ?? '').split('.');
   if (!signature || more !== undefined || !/^\d{1,12}$/.test(expires)) return 'This video is private';
 
   let secret = ownerSecret();
@@ -25,7 +25,8 @@ export async function checkPlayToken(token, cloud, publicId) {
     }
     secret = decrypt(key.secretEncrypted);
   }
-  if (!safeEqual(token, createPlayToken({ cloud, publicId, signer, expires, secret }))) return 'This video is private';
+  const viewer = name && Buffer.from(name, 'base64url').toString();
+  if (!safeEqual(token, createPlayToken({ cloud, publicId, signer, expires, viewer, secret }))) return 'This video is private';
   if (Date.now() / 1000 > Number(expires)) return 'This link has expired';
   return '';
 }
