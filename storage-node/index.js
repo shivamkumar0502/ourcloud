@@ -18,6 +18,10 @@ fs.rmSync(TMP_FOLDER, { recursive: true, force: true });
 fs.mkdirSync(TMP_FOLDER, { recursive: true });
 fs.mkdirSync(FILES_FOLDER, { recursive: true });
 
+if (!process.env.INTERNAL_TOKEN) {
+  throw new Error('INTERNAL_TOKEN is not set: refusing to start without protection');
+}
+
 const app = express();
 
 // Only our own services know this token.

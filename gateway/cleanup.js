@@ -5,7 +5,7 @@ import { cluster } from './cluster.js';
 export function startCleanupJob() {
   const idleMinutes = Number(process.env.UPLOAD_IDLE_MINUTES || 75);
 
-  setInterval(async () => {
+  const clean = async () => {
     const cutoff = new Date(Date.now() - idleMinutes * 60 * 1000);
     const abandoned = await Video.find({ status: 'UPLOADING', lastActivityAt: { $lt: cutoff } });
 
@@ -18,5 +18,8 @@ export function startCleanupJob() {
       await Video.deleteOne({ _id: video._id });
       console.log(`Cleaned up abandoned upload ${video.cloudName}/${video.publicId}`);
     }
-  }, 60 * 1000);
+  };
+
+  // A database hiccup must not crash the Gateway: log it and try again next minute
+  setInterval(() => clean().catch((error) => console.log(`Cleanup failed: ${error.message}`)), 60 * 1000);
 }

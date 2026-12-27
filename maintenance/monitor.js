@@ -14,7 +14,7 @@ export function startMonitor({ requestCheck, log }) {
   }
 
   // Every 3 seconds: which heartbeat keys are missing?
-  setInterval(async () => {
+  const checkHeartbeats = async () => {
     const beats = await redis.mGet(NODES.map((n) => `node:${n.id}`));
     const dead = new Set(await redis.sMembers('nodes:dead'));
 
@@ -40,10 +40,11 @@ export function startMonitor({ requestCheck, log }) {
         await queueEverythingOn(node.id);
       }
     }
-  }, 3000);
+  };
+  setInterval(() => checkHeartbeats().catch((error) => log(`monitor failed: ${error.message}`)), 3000);
 
   // Safety net, every minute: anything with fewer than 3 copies, or a missing piece?
-  setInterval(async () => {
+  const safetyScan = async () => {
     const dead = await redis.sMembers('nodes:dead');
     const weak = await Blob.find({
       $or: [
@@ -55,5 +56,6 @@ export function startMonitor({ requestCheck, log }) {
     }).select('key').lean();
     for (const b of weak) await requestCheck(b.key);
     if (weak.length) log(`safety scan: ${weak.length} blobs need repair`);
-  }, 60 * 1000);
+  };
+  setInterval(() => safetyScan().catch((error) => log(`safety scan failed: ${error.message}`)), 60 * 1000);
 }

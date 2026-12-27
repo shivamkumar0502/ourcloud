@@ -12,7 +12,7 @@ accountsRouter.use(express.json());
 accountsRouter.post('/accounts/signup', async (req, res) => {
   const { email, password, cloudName } = req.body ?? {};
 
-  if (!email || !password || password.length < 8) {
+  if (typeof email !== 'string' || !email || typeof password !== 'string' || password.length < 8) {
     return res.status(400).json({ error: 'email and password (8+ characters) are required' });
   }
   if (!/^[a-z0-9-]{3,30}$/.test(cloudName ?? '')) {
@@ -33,11 +33,15 @@ accountsRouter.post('/accounts/signup', async (req, res) => {
 // LOG IN: email + password → a token valid for 8 hours
 accountsRouter.post('/accounts/login', async (req, res) => {
   const { email, password } = req.body ?? {};
+  // Only plain text: an object like {"$gt": ""} would become a MongoDB operator
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'email and password are required' });
+  }
   const account = await Account.findOne({ email });
 
   // Same message for "no such email" and "wrong password":
   // don't tell an attacker which emails exist.
-  if (!account || !verifyPassword(password ?? '', account.passwordHash)) {
+  if (!account || !verifyPassword(password, account.passwordHash)) {
     return res.status(401).json({ error: 'Wrong email or password' });
   }
 

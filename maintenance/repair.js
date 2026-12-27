@@ -37,8 +37,9 @@ async function checkReplica(blob, alive, aliveIds, log) {
   }
 
   if (!source) {
-    log(`${blob.key}: NO healthy copy left, data lost`);
-    await Blob.updateOne({ _id: blob._id }, { nodes: [], lastCheckedAt: new Date() });
+    // Never forget the locations: the nodes may only be unreachable for a moment (e.g. a Redis restart).
+    log(`${blob.key}: no healthy copy reachable right now, keeping its locations and retrying later`);
+    await Blob.updateOne({ _id: blob._id }, { lastCheckedAt: new Date() });
     return;
   }
 

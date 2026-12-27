@@ -37,7 +37,7 @@ export async function codecsFor(dir, hasAudio) {
     '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=level', '-of', 'csv=p=0',
     path.join(dir, 'seg0.ts'),
   ]);
-  const level = Number(output.trim()) || 31;
+  const level = Number(output.trim().split(/\s+/)[0]) || 31;   // ffprobe prints it twice for .ts files
   const video = `avc1.4d40${level.toString(16).padStart(2, '0')}`;
   return hasAudio ? `${video},mp4a.40.2` : video;
 }

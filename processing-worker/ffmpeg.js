@@ -27,9 +27,12 @@ export async function probe(inputPath) {
   if (!video) throw new Error('This file has no video stream');
 
   const [num, den] = video.r_frame_rate.split('/').map(Number);   // e.g. "30000/1001"
+  // Phones save portrait videos sideways plus a "rotate me" note. ffmpeg follows it, so we must too.
+  const rotation = Number(video.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? 0);
+  const sideways = Math.abs(rotation) % 180 === 90;
   return {
-    width: video.width,
-    height: video.height,
+    width: sideways ? video.height : video.width,
+    height: sideways ? video.width : video.height,
     fps: den ? num / den : 30,
     duration: Number(info.format.duration),
     codec: video.codec_name,
@@ -41,6 +44,7 @@ export async function probe(inputPath) {
 const LADDER = [
   { name: '1080p', height: 1080, bitrate: 5000, maxrate: 7000, audio: 128 },
   { name: '720p',  height: 720,  bitrate: 2500, maxrate: 3500, audio: 128 },
+  { name: '480p',  height: 480,  bitrate: 1400, maxrate: 2100, audio: 128 },
   { name: '360p',  height: 360,  bitrate: 800,  maxrate: 1200, audio: 96 },
 ];
 
@@ -50,9 +54,10 @@ export function planRenditions(source) {
   if (plan.length === 0) {
     // A tiny video (e.g. 240p): make one quality at its own size
     const lowest = LADDER[LADDER.length - 1];
-    plan.push({ ...lowest, name: `${source.height}p`, height: source.height });
+    const height = Math.max(2, Math.floor(source.height / 2) * 2);   // H.264 needs an even height
+    plan.push({ ...lowest, name: `${height}p`, height });
   }
-  return plan.reverse();   // 360p, 720p, 1080p
+  return plan.reverse();   // 360p, 480p, 720p, 1080p
 }
 
 // STEPS 3 + 4 in one ffmpeg run: decode → resize → encode (keyframe every 2 s) → cut 4 s segments
