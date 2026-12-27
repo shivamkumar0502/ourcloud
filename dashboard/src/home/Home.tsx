@@ -41,7 +41,6 @@ function Hero() {
         <Link to="/" aria-label="ourcloud home page"><Logo /></Link>
         <a href="#uploads" className="wide">Uploads</a>
         <a href="#playback" className="wide">Playback</a>
-        <a href="#developers" className="wide">Developers</a>
         <a href="#pricing" className="wide">Pricing</a>
         <span className="push" />
         {session ? <Link to="/dashboard" className="btn">Open dashboard</Link> : (
@@ -209,7 +208,6 @@ function Footer({ loggedIn }: { loggedIn: boolean }) {
         <h3>Product</h3>
         <a href="#uploads">Uploads</a>
         <a href="#playback">Playback</a>
-        <a href="#developers">Developers</a>
         <a href="#pricing">Pricing</a>
       </nav>
       <nav aria-label="Account">
@@ -238,20 +236,6 @@ function Footer({ loggedIn }: { loggedIn: boolean }) {
   );
 }
 
-const CODE = `import { createUploadUrl, newPublicId } from './sdk/index.js';
-
-app.post('/api/upload-url', (req, res) => {
-  const uploadUrl = createUploadUrl({
-    gatewayUrl: process.env.GATEWAY_URL,
-    cloudName: process.env.CLOUD_NAME,
-    apiKey: process.env.API_KEY,
-    apiSecret: process.env.API_SECRET,
-    publicId: newPublicId(),
-    maxBytes: req.body.fileSize,
-  });
-  res.json({ uploadUrl });
-});`;
-
 export default function Home() {
   const { session } = useAuth();
   return (
@@ -260,16 +244,6 @@ export default function Home() {
       <main>
         <Uploads />
         <Playback />
-        <section id="developers" className="developers">
-          <div className="copy">
-            <h2>Your server signs.<br />The browser uploads.</h2>
-            <p>
-              Your server creates a link that works for one video, up to the size you allow, and expires in an hour.
-              The file goes straight to ourcloud, and your API secret never leaves your server.
-            </p>
-          </div>
-          <pre tabIndex={0} aria-label="Example: create an upload link in Express"><code>{CODE}</code></pre>
-        </section>
         <Pricing loggedIn={Boolean(session)} />
       </main>
       <section className="end">
