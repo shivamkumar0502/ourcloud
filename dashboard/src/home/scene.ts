@@ -3,16 +3,17 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // The hero: three zones of three servers feed one screen. Switch a zone off and the screen keeps playing.
 // This is how ourcloud stores video: 9 pieces, 3 per zone, any 5 rebuild it.
+// The room is dark and the video is the main light: when the video stops, the room goes dark too.
 
 const ZONE_COLORS = [0xffd21f, 0x2fe0d0, 0xff5a4d];
-const DARK = new THREE.Color(0x14207a);
-const PLASTIC = new THREE.Color(0xf1f2ee);
+const DARK = new THREE.Color(0x26262a);
+const PLASTIC = new THREE.Color(0xe4e4e0);
 
 export type Scene = { setZones: (on: boolean[]) => void; dispose: () => void };
 
 export function createScene(host: HTMLElement, onZoneClick: (zone: number) => void): Scene {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -24,19 +25,27 @@ export function createScene(host: HTMLElement, onZoneClick: (zone: number) => vo
   const world = new THREE.Group();
   scene.add(world);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x2b3bd0, 1.7));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.4);
-  sun.position.set(-5, 10, 7);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 8, bottom: -4 });
-  sun.shadow.radius = 4;
-  scene.add(sun);
-  const front = new THREE.DirectionalLight(0xffffff, 1.3);
-  front.position.set(-3, 3, 12);
-  scene.add(front);
+  scene.background = new THREE.Color(0x000000);
+  const fog = new THREE.Fog(0x000000, 1, 2);             // the floor fades into the black page
+  scene.fog = fog;
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.28, color: 0x050b4a }));
+  // A weak light, so the shapes stay readable in the dark
+  const rim = new THREE.DirectionalLight(0xffffff, 0.55);
+  rim.position.set(-6, 7, 5);
+  scene.add(rim, new THREE.HemisphereLight(0xffffff, 0x000000, 0.22));
+
+  // The light of the video itself, falling from the screen onto the servers and the floor
+  const glow = new THREE.SpotLight(0xf1fff3, 0, 0, 1.25, 1, 1.4);
+  glow.position.set(0, 6.4, 5.2);
+  glow.target.position.set(0, 0, 0.4);
+  glow.castShadow = true;
+  glow.shadow.mapSize.set(2048, 2048);
+  glow.shadow.radius = 5;
+  glow.shadow.bias = -0.0006;
+  glow.shadow.normalBias = 0.04;
+  world.add(glow, glow.target);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ color: 0x17171a, roughness: 0.85 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   world.add(floor);
@@ -63,7 +72,7 @@ export function createScene(host: HTMLElement, onZoneClick: (zone: number) => vo
   screen.position.set(0, 4.75, -0.5);
   screen.rotation.x = 0.06;
   world.add(screen);
-  mesh(new RoundedBoxGeometry(5.5, 3.2, 0.28, 4, 0.1), new THREE.MeshStandardMaterial({ color: 0x0c0f1c, roughness: 0.5 }), 0, 0, 0, screen);
+  mesh(new RoundedBoxGeometry(5.5, 3.2, 0.28, 4, 0.1), new THREE.MeshStandardMaterial({ color: 0x3a3a3f, roughness: 0.5 }), 0, 0, 0, screen);
   const glass = mesh(new THREE.PlaneGeometry(5.2, 2.925), new THREE.MeshBasicMaterial({ map: texture }), 0, 0, 0.145, screen);
   glass.castShadow = false;
   glass.receiveShadow = false;
@@ -103,9 +112,9 @@ export function createScene(host: HTMLElement, onZoneClick: (zone: number) => vo
   }
 
   function drawNoSignal() {
-    pen.fillStyle = '#0a0d18';
+    pen.fillStyle = '#060606';
     pen.fillRect(0, 0, 1024, 576);
-    pen.fillStyle = '#ffffff';
+    pen.fillStyle = '#8a8a8a';
     pen.textAlign = 'center';
     pen.font = '600 64px "Archivo Variable", sans-serif';
     pen.fillText('Not enough pieces', 512, 305);
@@ -126,9 +135,9 @@ export function createScene(host: HTMLElement, onZoneClick: (zone: number) => vo
     world.add(rack);
 
     const plastic = new THREE.MeshStandardMaterial({ color: PLASTIC, roughness: 0.62 });
-    const accent = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
+    const accent = new THREE.MeshStandardMaterial({ color, roughness: 0.5, emissive: color, emissiveIntensity: 0.35 });
     const lamp = new THREE.MeshBasicMaterial({ color: 0x2bff7a });
-    const metal = new THREE.MeshStandardMaterial({ color: 0x0c0f1c, roughness: 0.45 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x55555b, roughness: 0.45 });
     for (const [x, d] of [[-1.17, 0.8], [1.17, 0.8], [-1.17, -0.8], [1.17, -0.8]]) mesh(post, metal, x, 1.22, d, rack);
     for (let i = 0; i < 3; i++) {
       const y = 0.42 + i * 0.75;
@@ -174,10 +183,15 @@ export function createScene(host: HTMLElement, onZoneClick: (zone: number) => vo
     if (!w || !h) return;
     renderer.setSize(w, h);
     camera.aspect = w / h;
+    // On wide pages the text sits on the left, so the scene is fitted into the right part
+    const share = window.innerWidth > 900 ? 0.56 : 1;
     const half = Math.tan(THREE.MathUtils.degToRad(15));
-    const distance = Math.max(7.4 / (2 * half), 9.6 / (2 * half * camera.aspect)) + 0.6;
+    const distance = Math.max(8.4 / (2 * half), 9.6 / (2 * half * camera.aspect * share)) + 0.6;
     camera.position.set(-distance * 0.3, 3 + distance * 0.27, distance * 0.92);
     camera.lookAt(0.1, 2.95, 0);
+    camera.setViewOffset(w, h, (-w * (1 - share)) / 2, 0, w, h);
+    fog.near = distance * 1.02;
+    fog.far = distance * 1.75;
     camera.updateProjectionMatrix();
   }
   const sizes = new ResizeObserver(resize);
@@ -198,11 +212,14 @@ export function createScene(host: HTMLElement, onZoneClick: (zone: number) => vo
     if (!still) travel += dt * 0.28;
 
     const ease = 1 - Math.exp(-dt * 9);
+    const brightness = enough ? 62 + (still ? 0 : Math.sin(playing * 2.1) * 5) : 0;
+    glow.intensity += (brightness - glow.intensity) * (still ? 1 : ease * 0.6);
     zones.forEach((z, i) => {
       z.level += ((z.on ? 1 : 0) - z.level) * (still ? 1 : ease);
       z.plastic.color.lerpColors(DARK, PLASTIC, z.level);
       z.accent.color.lerpColors(DARK, z.color, z.level);
-      z.lamp.color.set(z.on ? 0x2bff7a : 0x0a1150);
+      z.accent.emissiveIntensity = 0.35 * z.level;
+      z.lamp.color.set(z.on ? 0x2bff7a : 0x3a0d0a);
       const lift = !still && hovered === i ? 0.1 : 0;
       z.rack.position.y += (lift - z.rack.position.y) * ease;
       z.packets.forEach((packet, n) => {

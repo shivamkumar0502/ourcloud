@@ -1,8 +1,8 @@
-import '@fontsource-variable/archivo/wdth.css';
 import './home.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth';
+import { Logo } from '../components/ui';
 import type { Scene } from './scene';
 
 const ZONES = ['A', 'B', 'C'];
@@ -35,7 +35,7 @@ function Hero() {
   return (
     <header className="hero">
       <nav className="bar" aria-label="Main">
-        <Link to="/" className="brand">ourcloud</Link>
+        <Link to="/" aria-label="ourcloud home page"><Logo /></Link>
         <a href="#uploads" className="wide">Uploads</a>
         <a href="#playback" className="wide">Playback</a>
         <a href="#developers" className="wide">Developers</a>
@@ -117,8 +117,8 @@ function Uploads() {
             {finished ? 'All 240 MB arrived.' : `${done * 10} of 240 MB ${online ? 'arrived' : 'are safe. Nothing is lost.'}`}
           </p>
           {finished
-            ? <button type="button" className="btn dark" onClick={() => { setDone(0); setOnline(true); }}>Send it again</button>
-            : <button type="button" className="btn dark" onClick={() => setOnline(!online)}>{online ? 'Cut the connection' : 'Reconnect'}</button>}
+            ? <button type="button" className="btn" onClick={() => { setDone(0); setOnline(true); }}>Send it again</button>
+            : <button type="button" className="btn" onClick={() => setOnline(!online)}>{online ? 'Cut the connection' : 'Reconnect'}</button>}
         </div>
       </div>
     </section>

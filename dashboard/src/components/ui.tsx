@@ -57,7 +57,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-6 border-b border-neutral-800 pb-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight [font-stretch:112%]">{title}</h1>
         {description && <p className="mt-2 text-sm text-neutral-500">{description}</p>}
       </div>
       {action}
