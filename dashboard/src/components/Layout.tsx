@@ -4,12 +4,14 @@ import { api } from '../api';
 import type { Me } from '../api';
 import { useAuth } from '../auth';
 import { useUpload } from '../upload';
+import { useBroadcast } from '../live/broadcast';
 import { Logo } from './ui';
 
 const links = [
   { to: '/dashboard', label: 'Overview', end: true, for: ['owner', 'admin', 'editor'] },
   { to: '/upload', label: 'Upload', end: false, for: ['owner', 'admin', 'editor'] },
   { to: '/videos', label: 'Videos', end: false, for: ['owner', 'admin', 'editor'] },
+  { to: '/live', label: 'Live', end: false, for: ['owner', 'admin', 'editor'] },
   { to: '/keys', label: 'API Keys', end: false, for: ['owner', 'admin'] },
   { to: '/webhooks', label: 'Webhooks', end: false, for: ['owner', 'admin'] },
   { to: '/team', label: 'Team', end: false, for: ['owner'] },
@@ -45,6 +47,14 @@ function UploadStatus() {
     )}
     </div>
   );
+}
+
+// The class goes on while the teacher looks at other pages. He must not forget that.
+function OnAir() {
+  const { classId, sending } = useBroadcast();
+  const { pathname } = useLocation();
+  if (!sending || pathname === `/live/${classId}`) return null;
+  return <Link to={`/live/${classId}`} className="mb-8 block bg-white px-4 py-3 text-sm font-medium text-black">You are live. Go back to your class</Link>;
 }
 
 // Shown until the email address is confirmed: without it, a forgotten password cannot be reset
@@ -101,6 +111,7 @@ export function Layout() {
 
       <main className="min-w-0 flex-1 px-4 py-8 md:px-10 md:py-12">
         <div className="mx-auto max-w-5xl">
+          <OnAir />
           {me && !me.emailVerified && <VerifyBanner email={me.email} />}
           <Outlet />
         </div>

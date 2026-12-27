@@ -167,5 +167,53 @@ export function defineModels(mongoose) {
   deliverySchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 3600 });
   const WebhookDelivery = mongoose.models.WebhookDelivery || mongoose.model('WebhookDelivery', deliverySchema);
 
-  return { Account, ApiKey, EmailToken, Folder, Member, Payment, Subtitle, Usage, Video, VideoDay, Blob, Webhook, WebhookDelivery };
+  // ---------- Live classes ----------
+  const Live = mongoose.models.Live || mongoose.model('Live', new Schema({
+    cloudName: { type: String, required: true, index: true },
+    publicId: { type: String, required: true, unique: true },      // "live_...": the recording gets the same one
+    title: { type: String, required: true },
+    visibility: { type: String, enum: ['public', 'private'], default: 'public' },
+    startsAt: Date,                                                // announced to the students
+    status: { type: String, enum: ['SCHEDULED', 'LIVE', 'ENDED'], default: 'SCHEDULED', index: true },
+    startedAt: Date,
+    endedAt: Date,
+    recording: { type: String, enum: ['WAITING', 'SAVED', 'NONE'], index: true },
+    streamHash: String,                                            // the secret in the OBS stream key
+    streamEncrypted: String,
+    maxHours: Number,                                              // from the plan
+    atOnce: Number,
+    maxStudents: Number,
+    chat: { type: Boolean, default: true },
+    muted: [String],                                               // students who may not write any more
+    peak: { type: Number, default: 0 },                            // most students at the same time
+  }, { timestamps: true }));
+
+  const liveMessageSchema = new Schema({
+    publicId: { type: String, required: true },
+    student: String,                                               // who, see studentKey() in the Gateway. Empty = the teacher
+    name: String,
+    viewer: String,                                                // from the signed link. Only the teacher sees it
+    text: String,
+  }, { timestamps: true });
+  liveMessageSchema.index({ publicId: 1, createdAt: -1 });
+  const LiveMessage = mongoose.models.LiveMessage || mongoose.model('LiveMessage', liveMessageSchema);
+
+  const LivePoll = mongoose.models.LivePoll || mongoose.model('LivePoll', new Schema({
+    publicId: { type: String, required: true, index: true },
+    question: String,
+    options: [String],
+    correct: Number,                                               // shown to students only when the poll is closed
+    open: { type: Boolean, default: true },
+  }, { timestamps: true }));
+
+  const liveVoteSchema = new Schema({ pollId: Schema.Types.ObjectId, publicId: String, student: String, option: Number });
+  liveVoteSchema.index({ pollId: 1, student: 1 }, { unique: true });    // one vote per student
+  const LiveVote = mongoose.models.LiveVote || mongoose.model('LiveVote', liveVoteSchema);
+
+  // Attendance
+  const liveStudentSchema = new Schema({ publicId: String, student: String, name: String, viewer: String, seconds: { type: Number, default: 0 }, firstAt: Date, lastAt: Date });
+  liveStudentSchema.index({ publicId: 1, student: 1 }, { unique: true });
+  const LiveStudent = mongoose.models.LiveStudent || mongoose.model('LiveStudent', liveStudentSchema);
+
+  return { Live, LiveMessage, LivePoll, LiveStudent, LiveVote, Account, ApiKey, EmailToken, Folder, Member, Payment, Subtitle, Usage, Video, VideoDay, Blob, Webhook, WebhookDelivery };
 }

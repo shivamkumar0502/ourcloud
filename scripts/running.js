@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
-const FOLDERS = ['npm start', 'storage-node', 'gateway', 'processing-worker', 'maintenance', 'dashboard', 'aman-demo'];
+const FOLDERS = ['npm start', 'storage-node', 'gateway', 'processing-worker', 'live-server', 'maintenance', 'dashboard', 'aman-demo'];
 
 function read(command, args) {
   try { return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; }

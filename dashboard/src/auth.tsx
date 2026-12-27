@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import type { ReactNode } from 'react';
 import { api, loadSession, saveSession, setUnauthorizedHandler } from './api';
 import type { Session } from './api';
+import { broadcast } from './live/broadcast';
 
 type AuthValue = {
   session: Session | null;
@@ -23,6 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = useCallback(() => {
+    broadcast.close();                        // never leave a camera running after logout
     saveSession(null);
     setSession(null);
   }, []);

@@ -99,10 +99,25 @@ TRANSCRIBE_KEY=gsk_...
 It can translate only INTO English. For Hindi subtitles on an English lecture, upload a file.
 The monthly minutes of each plan are `subtitleMinutes` in `shared/plans.json`.
 
+## Live classes
+
+Create a class on the Live page and teach from the browser (camera, screen, microphone) or from OBS. Students get chat,
+polls, "raise hand" and a waiting room; the teacher gets attendance as a file for Excel. They are about 10 seconds behind.
+
+- The class has a normal video id (`live_...`), so `createEmbedUrl` works for it. Give the `<iframe>` more height
+  (`height:80vh`), because the chat needs room. **The same link plays the recording** when the class is over.
+- If the teacher's internet drops or the page is reloaded, press "Continue the class here": students stay in the class.
+- `live-server` does the video work. It uses `gateway/.env`. Each class needs 1 to 2 CPU cores; `LIVE_MAX` limits how many
+  run at once (default: half of the cores).
+- Online: the dashboard needs https (browsers give no camera without it), port 1935 must be open for OBS, port 4000 must
+  stay closed, and the proxy must not buffer `/api/` (nginx: `proxy_buffering off;`).
+- One live server only: the running classes are on its disk.
+- One student watching one hour in 720p uses about 0.6 GB of streaming, in 360p about 0.2 GB.
+
 ## Webhooks
 
-Add an address on the Webhooks page and we send a signed POST for `video.ready`, `video.failed`, `video.deleted` and
-`subtitles.ready`. Failed messages are sent again after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours.
+Add an address on the Webhooks page and we send a signed POST for `video.ready`, `video.failed`, `video.deleted`,
+`subtitles.ready`, `live.started` and `live.ended`. Failed messages are sent again after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours.
 Check the signature with `verifyWebhook`, see [sdk/README.md](sdk/README.md). Only public `https://` addresses are
 allowed; while developing, `WEBHOOK_ALLOW_LOCAL=1` in `gateway/.env` also allows `http://localhost`.
 

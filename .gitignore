@@ -11,3 +11,4 @@ storage-node/data/*/*
 !storage-node/data/*/.gitkeep
 storage-node/test.bin
 processing-worker/work/
+live-server/work/

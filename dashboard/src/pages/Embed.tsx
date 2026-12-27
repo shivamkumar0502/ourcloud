@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useParams } from 'react-router';
 import { playUrl } from '../api';
 
+const LiveRoom = lazy(() => import('../live/LiveRoom'));
 const Player = lazy(() => import('../components/Player'));
 
 // The name inside the token: <expires>.<key>.<signature>.<name in base64url>. The Gateway checks the signature.
@@ -18,6 +19,12 @@ function viewerOf(token: string) {
 
 // The page inside <iframe>, on our customers' websites. No login, no menu: only the video.
 export function Embed() {
+  const { publicId = '' } = useParams();
+  // A live class and its recording have the same link
+  return publicId.startsWith('live_') ? <Suspense fallback={null}><LiveRoom viewerOf={viewerOf} recording={<EmbedVideo />} /></Suspense> : <EmbedVideo />;
+}
+
+function EmbedVideo() {
   const { cloud = '', publicId = '' } = useParams();
   const [token] = useState(() => window.location.hash.slice(1));
   const video = { cloud, publicId, playToken: token || undefined };

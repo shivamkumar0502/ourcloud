@@ -10,6 +10,7 @@ const SERVICES = [
   { name: 'nodes', folder: 'storage-node', args: ['start-nodes.js'] },
   { name: 'gateway', folder: 'gateway', args: ['--env-file=.env', 'index.js'] },
   { name: 'worker', folder: 'processing-worker', args: ['--env-file=.env', 'index.js'] },
+  { name: 'live', folder: 'live-server', args: ['--env-file=../gateway/.env', 'index.js'] },   // no .env of its own
   { name: 'maintenance', folder: 'maintenance', args: ['--env-file=.env', 'index.js'] },
   { name: 'dashboard', folder: 'dashboard', args: ['node_modules/vite/bin/vite.js', '--strictPort'] },
 ];
@@ -32,7 +33,7 @@ for (const s of SERVICES) {
     const result = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit', shell: process.platform === 'win32' });
     if (result.status !== 0) giveUp(`Could not install the packages. Check your internet, then run:  npm install --prefix ${s.folder}`);
   }
-  if (s.folder !== 'dashboard' && !fs.existsSync(path.join(dir, '.env'))) giveUp(`${s.folder}/.env is missing.`);
+  if (!['dashboard', 'live-server'].includes(s.folder) && !fs.existsSync(path.join(dir, '.env'))) giveUp(`${s.folder}/.env is missing.`);
 }
 
 const canConnect = (host, port) => new Promise((resolve) => {
