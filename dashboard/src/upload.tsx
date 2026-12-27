@@ -21,9 +21,10 @@ export type UploadState = {
   publicId: string;
   qualities: string[];
   error: string;
+  waiting: '' | 'offline' | 'queued';   // why processing is not moving
 };
 
-const IDLE: UploadState = { phase: 'idle', fileName: '', size: 0, sent: 0, speed: 0, publicId: '', qualities: [], error: '' };
+const IDLE: UploadState = { phase: 'idle', fileName: '', size: 0, sent: 0, speed: 0, publicId: '', qualities: [], error: '', waiting: '' };
 
 type Saved = StartedUpload & { fileName: string; fileSize: number };
 type Job = Saved & { file: File };
@@ -130,12 +131,20 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   async function waitUntilReady(current: Job, signal: AbortSignal) {
     patch({ phase: 'processing', sent: current.fileSize, speed: 0 });
     forget();
+    let failures = 0;
+    let queuedSince = 0;
     while (!signal.aborted) {
       const status = await call<Status>(current, '', 'GET', signal).catch(() => null);   // a short outage is fine: ask again
       if (signal.aborted) return;
       if (status?.status === 'READY') return patch({ phase: 'ready', qualities: status.renditions });
       if (status?.status === 'FAILED') return patch({ phase: 'failed', error: status.error || 'Processing failed' });
-      await wait(2000, signal);
+
+      // Say so when nothing is happening, instead of showing "processing" forever
+      failures = status ? 0 : failures + 1;
+      if (status) queuedSince = status.status === 'UPLOADED' ? queuedSince || Date.now() : 0;
+      const queuedLong = queuedSince > 0 && Date.now() - queuedSince > 20_000;
+      patch({ waiting: failures >= 2 ? 'offline' : queuedLong ? 'queued' : '' });
+      await wait(failures ? 5000 : 2000, signal);
     }
   }
 

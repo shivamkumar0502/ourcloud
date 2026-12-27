@@ -69,7 +69,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
 
   if (!res.ok) {
     if (res.status === 401 && session) onUnauthorized();   // our session is no longer valid
-    throw new ApiError(res.status, data.error || `Request failed (${res.status})`);
+    throw new ApiError(res.status, data.error || (res.status >= 502 ? 'The server cannot be reached. Please try again in a moment' : `Request failed (${res.status})`));
   }
   return data as T;
 }

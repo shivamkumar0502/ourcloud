@@ -107,7 +107,13 @@ function Progress() {
 
       {phase === 'processing' && (
         <div className="mt-6" role="status">
-          <div className="h-2 animate-pulse bg-neutral-500" />
+          {!state.waiting && <div className="h-2 animate-pulse bg-neutral-500" />}
+          {state.waiting === 'offline' && (
+            <ErrorText message="The server cannot be reached. Your video is uploaded and safe; this page keeps trying to reconnect." />
+          )}
+          {state.waiting === 'queued' && (
+            <ErrorText message="Your video is waiting in the queue: no processing worker has picked it up yet." />
+          )}
           <p className="mt-3 text-sm text-neutral-400">
             Upload finished. Now creating the video qualities. You can leave this page: the video will appear in{' '}
             <Link to="/videos" className="text-white underline underline-offset-4">Videos</Link>.
