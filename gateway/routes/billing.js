@@ -1,6 +1,6 @@
 import express from 'express';
 import { Account, Payment } from '../db.js';
-import { requireLogin } from '../session.js';
+import { requireOwner } from '../session.js';
 import { rateLimit } from '../rateLimit.js';
 import { PLANS, planOf, purchase } from '../plans.js';
 import { forgetAnswer } from '../usage.js';
@@ -66,7 +66,7 @@ billingWebhook.post('/billing/webhook', express.raw({ type: '*/*', limit: '1mb' 
 export const billingRouter = express.Router();
 billingRouter.use(express.json());
 
-billingRouter.get('/billing', requireLogin, async (req, res) => {
+billingRouter.get('/billing', requireOwner, async (req, res) => {
   const payments = await Payment.find({ cloudName: req.cloudName, status: 'paid' }).sort({ paidAt: -1 }).limit(24).lean();
   res.json({
     enabled: paymentsEnabled(),
@@ -77,7 +77,7 @@ billingRouter.get('/billing', requireLogin, async (req, res) => {
   });
 });
 
-billingRouter.post('/billing/order', requireLogin, rateLimit('order', { max: 20, seconds: 3600, by: (req) => req.cloudName }), async (req, res) => {
+billingRouter.post('/billing/order', requireOwner, rateLimit('order', { max: 20, seconds: 3600, by: (req) => req.cloudName }), async (req, res) => {
   const { plan, period } = req.body ?? {};
   // hasOwn: "constructor" and friends are not plans
   if (typeof plan !== 'string' || !Object.hasOwn(PLANS, plan) || plan === 'free' || !['monthly', 'yearly'].includes(period)) {
@@ -99,7 +99,7 @@ billingRouter.post('/billing/order', requireLogin, rateLimit('order', { max: 20,
   res.status(201).json({ orderId: order.id, amount, currency: 'INR', keyId: process.env.RAZORPAY_KEY_ID, email: req.account.email, name: PLANS[plan].name });
 });
 
-billingRouter.post('/billing/verify', requireLogin, async (req, res) => {
+billingRouter.post('/billing/verify', requireOwner, async (req, res) => {
   const { orderId, paymentId, signature } = req.body ?? {};
   if (![orderId, paymentId, signature].every((v) => typeof v === 'string' && v)) return res.status(400).json({ error: 'Incomplete payment details' });
   const order = await Payment.findOne({ orderId, cloudName: req.cloudName });

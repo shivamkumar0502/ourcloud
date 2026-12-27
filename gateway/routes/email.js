@@ -1,8 +1,8 @@
 import express from 'express';
 import crypto from 'node:crypto';
-import { Account, EmailToken } from '../db.js';
+import { Account, EmailToken, Member } from '../db.js';
 import { hashPassword } from '../crypto.js';
-import { requireLogin } from '../session.js';
+import { requireOwner } from '../session.js';
 import { clientIp, hit, rateLimit, tooMany } from '../rateLimit.js';
 import { sendResetEmail, sendVerifyEmail } from '../mail.js';
 
@@ -16,20 +16,20 @@ const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
 export const byEmail = (email) => ({ email: { $in: [email, email.trim().toLowerCase()] } });
 
 // We store only the hash: somebody who reads our database cannot use the links
-async function createToken(account, kind, seconds) {
+export async function createToken(kind, seconds, fields) {
   const token = crypto.randomBytes(32).toString('base64url');
-  await EmailToken.create({ hash: sha256(token), kind, accountId: account._id, email: account.email, expiresAt: new Date(Date.now() + seconds * 1000) });
+  await EmailToken.create({ hash: sha256(token), kind, expiresAt: new Date(Date.now() + seconds * 1000), ...fields });
   return token;
 }
 
 // Finds and deletes in one step, so a link can never be used twice
-const useToken = (token, kind) => EmailToken.findOneAndDelete({ hash: sha256(token), kind, expiresAt: { $gt: new Date() } });
+export const useToken = (token, kind) => EmailToken.findOneAndDelete({ hash: sha256(token), kind, expiresAt: { $gt: new Date() } });
 
 export async function startVerification(account) {
-  sendVerifyEmail(account.email, await createToken(account, 'verify', 24 * HOUR));
+  sendVerifyEmail(account.email, await createToken('verify', 24 * HOUR, { accountId: account._id, email: account.email }));
 }
 
-emailRouter.post('/accounts/resend-verification', requireLogin,
+emailRouter.post('/accounts/resend-verification', requireOwner,
   rateLimit('verify', { max: 5, seconds: HOUR, by: (req) => req.cloudName }), async (req, res) => {
     if (!req.account.emailVerifiedAt) await startVerification(req.account);
     res.json({ message: 'Email sent' });
@@ -52,7 +52,9 @@ emailRouter.post('/accounts/forgot-password', async (req, res) => {
   res.json({ message: 'If this account exists, we sent an email' });
   try {
     const account = await Account.findOne(byEmail(email));
-    if (account) sendResetEmail(account.email, await createToken(account, 'reset', HOUR));
+    const member = account ? null : await Member.findOne(byEmail(email));
+    if (account) sendResetEmail(account.email, await createToken('reset', HOUR, { accountId: account._id }));
+    if (member) sendResetEmail(member.email, await createToken('reset', HOUR, { memberId: member._id }));
   } catch (error) {
     console.log(`Password reset failed: ${error.message}`);
   }
@@ -68,10 +70,14 @@ emailRouter.post('/accounts/reset-password', rateLimit('reset-ip', { max: 30, se
 
   // tokenVersion + 1 logs out every device: if somebody stole the account, they are out now.
   // Opening the link also proves that the email address is real.
-  await Account.updateOne({ _id: found.accountId }, {
-    $set: { passwordHash: hashPassword(password), emailVerifiedAt: new Date() },
-    $inc: { tokenVersion: 1 },
-  });
-  await EmailToken.deleteMany({ accountId: found.accountId });
+  const change = { $set: { passwordHash: hashPassword(password) }, $inc: { tokenVersion: 1 } };
+  if (found.memberId) {
+    await Member.updateOne({ _id: found.memberId }, change);
+    await EmailToken.deleteMany({ memberId: found.memberId });
+  } else {
+    change.$set.emailVerifiedAt = new Date();
+    await Account.updateOne({ _id: found.accountId }, change);
+    await EmailToken.deleteMany({ accountId: found.accountId });
+  }
   res.json({ message: 'Password changed' });
 });

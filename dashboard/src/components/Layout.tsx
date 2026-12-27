@@ -7,11 +7,13 @@ import { useUpload } from '../upload';
 import { Logo } from './ui';
 
 const links = [
-  { to: '/dashboard', label: 'Overview', end: true },
-  { to: '/upload', label: 'Upload', end: false },
-  { to: '/videos', label: 'Videos', end: false },
-  { to: '/keys', label: 'API Keys', end: false },
-  { to: '/billing', label: 'Billing', end: false },
+  { to: '/dashboard', label: 'Overview', end: true, for: ['owner', 'admin', 'editor'] },
+  { to: '/upload', label: 'Upload', end: false, for: ['owner', 'admin', 'editor'] },
+  { to: '/videos', label: 'Videos', end: false, for: ['owner', 'admin', 'editor'] },
+  { to: '/keys', label: 'API Keys', end: false, for: ['owner', 'admin'] },
+  { to: '/webhooks', label: 'Webhooks', end: false, for: ['owner', 'admin'] },
+  { to: '/team', label: 'Team', end: false, for: ['owner'] },
+  { to: '/billing', label: 'Billing', end: false, for: ['owner'] },
 ];
 
 // Shown on every other page while an upload is running, so nobody loses sight of it
@@ -46,11 +48,8 @@ function UploadStatus() {
 }
 
 // Shown until the email address is confirmed: without it, a forgotten password cannot be reset
-function VerifyBanner() {
-  const [email, setEmail] = useState('');
+function VerifyBanner({ email }: { email: string }) {
   const [note, setNote] = useState('');
-  useEffect(() => { api<Me>('/accounts/me').then((me) => setEmail(me.emailVerified ? '' : me.email)).catch(() => {}); }, []);
-  if (!email) return null;
 
   const send = () => api('/accounts/resend-verification', { method: 'POST' })
     .then(() => setNote('Sent. Open the link in the email.'))
@@ -65,6 +64,9 @@ function VerifyBanner() {
 
 export function Layout() {
   const { session, logout } = useAuth();
+  const [me, setMe] = useState<Me | null>(null);
+  useEffect(() => { api<Me>('/accounts/me').then(setMe).catch(() => {}); }, [session?.token]);
+  const role = me?.role ?? 'editor';                 // until we know: only what everybody may see
 
   return (
     <div className="min-h-screen md:flex">
@@ -76,7 +78,7 @@ export function Layout() {
         </div>
 
         <nav className="mt-4 flex gap-1 overflow-x-auto pb-3 md:mt-12 md:block md:space-y-1 md:overflow-visible md:pb-0">
-          {links.map((link) => (
+          {links.filter((link) => link.for.includes(role)).map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
@@ -99,7 +101,7 @@ export function Layout() {
 
       <main className="min-w-0 flex-1 px-4 py-8 md:px-10 md:py-12">
         <div className="mx-auto max-w-5xl">
-          <VerifyBanner />
+          {me && !me.emailVerified && <VerifyBanner email={me.email} />}
           <Outlet />
         </div>
       </main>

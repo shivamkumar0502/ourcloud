@@ -84,7 +84,51 @@ const src = createEmbedUrl({
 The watermark is drawn by the embed player. It does not stop recordings, and a person with technical skills can
 play the stream without it, but the link still carries the name. Views are counted in the embed player only.
 
+## Subtitles
+
+Open a video in the dashboard: let AI write the subtitles in the spoken language (Hindi, English and ten more) and in
+English, or upload a `.vtt` or `.srt` file. They appear in the player and in the embed player.
+
+AI needs a key from a service with the OpenAI audio API, by default [Groq](https://console.groq.com/keys):
+
+```bash
+# processing-worker/.env
+TRANSCRIBE_KEY=gsk_...
+```
+
+It can translate only INTO English. For Hindi subtitles on an English lecture, upload a file.
+The monthly minutes of each plan are `subtitleMinutes` in `shared/plans.json`.
+
+## Webhooks
+
+Add an address on the Webhooks page and we send a signed POST for `video.ready`, `video.failed`, `video.deleted` and
+`subtitles.ready`. Failed messages are sent again after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours.
+Check the signature with `verifyWebhook`, see [sdk/README.md](sdk/README.md). Only public `https://` addresses are
+allowed; while developing, `WEBHOOK_ALLOW_LOCAL=1` in `gateway/.env` also allows `http://localhost`.
+
+## Team
+
+| | Videos | API keys, webhooks | Billing, team |
+|---|---|---|---|
+| Owner | yes | yes | yes |
+| Admin | yes | yes | no |
+| Editor | yes | no | no |
+
+The owner invites people by email on the Team page. One email belongs to one cloud.
+
+## Publish the SDK on npm
+
+```bash
+cd sdk
+npm login
+npm publish
+```
+
+After that customers use `npm install ourcloud-sdk` and `import ... from 'ourcloud-sdk'`. Raise `version` in
+`sdk/package.json` before every new publish.
+
 ## Settings
 
 See `gateway/.env.example`: upload limits, payments (Razorpay) and email (SMTP).
+See `processing-worker/.env.example` for AI subtitles.
 Prices and limits of the plans are in `shared/plans.json`.

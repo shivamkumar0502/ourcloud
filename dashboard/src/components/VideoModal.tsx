@@ -8,10 +8,11 @@ const Player = lazy(() => import('./Player'));   // the player is big: load it o
 export type Watch = Playable & { title?: string };
 
 // The player as the owner sees it: not counted in the statistics
-export function VideoFrame({ video, autoPlay }: { video: Playable; autoPlay?: boolean }) {
+export function VideoFrame({ video, autoPlay, captionsVersion }: { video: Playable; autoPlay?: boolean; captionsVersion?: number }) {
   return (
     <Suspense fallback={<div className="aspect-video w-full bg-neutral-950" />}>
-      <Player src={playUrl(video, 'master.m3u8')} poster={playUrl(video, 'thumb.jpg')} resumeKey={`${video.cloud}/${video.publicId}`} autoPlay={autoPlay} />
+      <Player src={playUrl(video, 'master.m3u8')} poster={playUrl(video, 'thumb.jpg')} resumeKey={`${video.cloud}/${video.publicId}`} autoPlay={autoPlay}
+        captions={playUrl(video, 'subtitles')} captionsVersion={captionsVersion} />
     </Suspense>
   );
 }

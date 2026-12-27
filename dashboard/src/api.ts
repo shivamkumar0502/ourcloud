@@ -5,7 +5,7 @@ export type VideoStatus = 'UPLOADING' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'F
 
 export type Session = { token: string; cloudName: string; expiresAt: string };
 export type Visibility = 'public' | 'private';
-export type Me = { cloudName: string; email: string; emailVerified: boolean; plan: { id: 'free' | 'starter' | 'pro'; name: string }; storage: Meter & { maxUpload: number }; streaming: Meter; videos: { ready: number; inProgress: number; failed: number } };
+export type Me = { cloudName: string; email: string; role: 'owner' | 'admin' | 'editor'; emailVerified: boolean; plan: { id: 'free' | 'starter' | 'pro'; name: string }; storage: Meter & { maxUpload: number }; streaming: Meter; videos: { ready: number; inProgress: number; failed: number } };
 export type Meter = { used: number; limit: number };
 export type ApiKeyRow = { apiKey: string; role: Role; status: 'active' | 'revoked'; lastUsedAt?: string; createdAt: string };
 export type NewKey = { apiKey: string; apiSecret: string; role: Role; warning: string };
@@ -62,16 +62,17 @@ export function setUnauthorizedHandler(handler: () => void) {
 }
 
 // ---------- One function for every request ----------
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, options: { method?: string; body?: unknown; text?: string } = {}): Promise<T> {
   const session = loadSession();
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (options.text !== undefined) headers['Content-Type'] = 'text/plain';
   if (session) headers.Authorization = `Bearer ${session.token}`;
 
   const res = await fetch(`/api${path}`, {
     method: options.method ?? 'GET',
     headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body: options.body !== undefined ? JSON.stringify(options.body) : options.text,
   });
   const data = await res.json().catch(() => ({}));
 

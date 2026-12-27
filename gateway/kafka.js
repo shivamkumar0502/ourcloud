@@ -10,6 +10,7 @@ export async function connectKafka() {
   await admin.createTopics({
     topics: [
       { topic: 'video.uploaded', numPartitions: 3 },   // → processing workers
+      { topic: 'video.subtitles', numPartitions: 3 },  // → processing workers
       { topic: 'blob.check', numPartitions: 3 },       // → repair workers (Modules 9–11)
     ],
   });

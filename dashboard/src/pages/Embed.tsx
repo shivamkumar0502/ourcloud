@@ -32,6 +32,7 @@ export function Embed() {
           poster={playUrl(video, 'thumb.jpg')}
           resumeKey={`${cloud}/${publicId}`}
           watermark={viewer}
+          captions={playUrl(video, 'subtitles')}
           reportTo={playUrl(video, 'events')}
         />
       </Suspense>

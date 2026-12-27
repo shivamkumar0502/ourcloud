@@ -18,8 +18,11 @@ export function defineModels(mongoose) {
   // Links we sent by email. MongoDB deletes them by itself after expiresAt.
   const emailTokenSchema = new Schema({
     hash: { type: String, required: true, unique: true },
-    kind: { type: String, enum: ['verify', 'reset'], required: true },
-    accountId: { type: Schema.Types.ObjectId, required: true, index: true },
+    kind: { type: String, enum: ['verify', 'reset', 'invite'], required: true },
+    accountId: { type: Schema.Types.ObjectId, index: true },
+    memberId: { type: Schema.Types.ObjectId, index: true },   // instead of accountId: a team member
+    cloudName: String,                   // invite: into which cloud, and as what
+    role: String,
     email: String,
     expiresAt: { type: Date, required: true },
   });
@@ -97,7 +100,7 @@ export function defineModels(mongoose) {
   }, { timestamps: true }));
 
   // Streamed bytes per account and month
-  const usageSchema = new Schema({ cloudName: String, month: String, bytes: { type: Number, default: 0 } });
+  const usageSchema = new Schema({ cloudName: String, month: String, bytes: { type: Number, default: 0 }, subtitleMinutes: { type: Number, default: 0 } });
   usageSchema.index({ cloudName: 1, month: 1 }, { unique: true });
   const Usage = mongoose.models.Usage || mongoose.model('Usage', usageSchema);
 
@@ -118,5 +121,51 @@ export function defineModels(mongoose) {
   videoDaySchema.index({ cloudName: 1, publicId: 1, day: 1 }, { unique: true });
   const VideoDay = mongoose.models.VideoDay || mongoose.model('VideoDay', videoDaySchema);
 
-  return { Account, ApiKey, EmailToken, Folder, Payment, Usage, Video, VideoDay, Blob };
+  // Somebody who works in the cloud of another person. The owner is the Account itself.
+  const Member = mongoose.models.Member || mongoose.model('Member', new Schema({
+    cloudName: { type: String, required: true, index: true },
+    email: { type: String, required: true, unique: true },
+    passwordHash: { type: String, required: true },
+    role: { type: String, enum: ['admin', 'editor'], required: true },
+    tokenVersion: { type: Number, default: 0 },
+  }, { timestamps: true }));
+
+  const subtitleSchema = new Schema({
+    cloudName: { type: String, required: true },
+    publicId: { type: String, required: true },
+    lang: { type: String, required: true },                // hi, en, ...
+    source: { type: String, enum: ['ai', 'upload'], required: true },
+    spoken: String,                                        // ai: the language in the video
+    status: { type: String, enum: ['QUEUED', 'WORKING', 'READY', 'FAILED'], required: true },
+    vtt: String,
+    error: String,
+    minutes: Number,                                       // ai: taken from the monthly limit, given back on failure
+    month: String,
+  }, { timestamps: true });
+  subtitleSchema.index({ cloudName: 1, publicId: 1, lang: 1 }, { unique: true });
+  const Subtitle = mongoose.models.Subtitle || mongoose.model('Subtitle', subtitleSchema);
+
+  const Webhook = mongoose.models.Webhook || mongoose.model('Webhook', new Schema({
+    cloudName: { type: String, required: true, index: true },
+    url: { type: String, required: true },
+    secretEncrypted: { type: String, required: true },
+    events: [String],
+  }, { timestamps: true }));
+
+  // One message to one webhook. Written first and sent later, so a crash loses nothing.
+  const deliverySchema = new Schema({
+    webhookId: { type: Schema.Types.ObjectId, required: true, index: true },
+    cloudName: String,
+    event: String,
+    data: Object,
+    status: { type: String, enum: ['waiting', 'sent', 'failed'], default: 'waiting' },
+    attempts: { type: Number, default: 0 },
+    nextAt: { type: Date, default: () => new Date() },
+    answer: String,                                        // "200", "500", "timeout", ...
+  }, { timestamps: true });
+  deliverySchema.index({ status: 1, nextAt: 1 });
+  deliverySchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 3600 });
+  const WebhookDelivery = mongoose.models.WebhookDelivery || mongoose.model('WebhookDelivery', deliverySchema);
+
+  return { Account, ApiKey, EmailToken, Folder, Member, Payment, Subtitle, Usage, Video, VideoDay, Blob, Webhook, WebhookDelivery };
 }

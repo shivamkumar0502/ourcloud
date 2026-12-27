@@ -1,4 +1,4 @@
-import { Video, VideoDay, Blob } from './db.js';
+import { Subtitle, Video, VideoDay, Blob } from './db.js';
 import { cluster } from './cluster.js';
 import { purgeVideo } from '../shared/purge.js';
 
@@ -21,6 +21,7 @@ export async function finishDelete({ _id, cloudName, publicId }) {
   if ((clean && age > 5 * 60 * 1000) || age > GIVE_UP_AFTER_MS) {
     await Blob.deleteMany({ cloudName, publicId });
     await VideoDay.deleteMany({ cloudName, publicId });
+    await Subtitle.deleteMany({ cloudName, publicId });
     await Video.deleteOne({ _id });
   }
 }
