@@ -37,6 +37,7 @@ type UploadValue = {
   pause: () => void;
   resume: () => void;
   reset: () => void;
+  cancel: () => void;          // stop, and delete what was already sent
 };
 
 const UploadContext = createContext<UploadValue | null>(null);
@@ -134,8 +135,13 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     let failures = 0;
     let queuedSince = 0;
     while (!signal.aborted) {
-      const status = await call<Status>(current, '', 'GET', signal).catch(() => null);   // a short outage is fine: ask again
+      let deleted = false;
+      const status = await call<Status>(current, '', 'GET', signal).catch((error) => {
+        deleted = error instanceof HttpError && error.status === 401;
+        return null;                                         // a short outage is fine: ask again
+      });
       if (signal.aborted) return;
+      if (deleted) { job.current = null; return setState(IDLE); }   // deleted on the Videos page
       if (status?.status === 'READY') return patch({ phase: 'ready', qualities: status.renditions });
       if (status?.status === 'FAILED') return patch({ phase: 'failed', error: status.error || 'Processing failed' });
 
@@ -245,6 +251,14 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const reset = () => {
+    controller.current?.abort();
+    job.current = null;
+    forget();
+    setUnfinished(null);
+    setState(IDLE);
+  };
+
   const value: UploadValue = {
     state,
     unfinished,
@@ -267,12 +281,11 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     resume: () => {
       if (job.current) void run(job.current.file);
     },
-    reset: () => {
-      controller.current?.abort();
-      job.current = null;
-      forget();
-      setUnfinished(null);
-      setState(IDLE);
+    reset,
+    cancel: () => {
+      const id = job.current?.publicId;
+      reset();
+      if (id) api(`/videos/${id}`, { method: 'DELETE' }).catch(() => {});   // if this fails, the Gateway cleans up later
     },
   };
 

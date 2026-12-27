@@ -3,7 +3,7 @@ import type { VideoRow } from '../api';
 import { formatBytes, formatDate, formatDuration } from '../format';
 import { CopyButton, StatusBadge } from './ui';
 
-export function VideoCard({ video: v, cloud, onPlay }: { video: VideoRow; cloud: string; onPlay: () => void }) {
+export function VideoCard({ video: v, cloud, onPlay, onDelete }: { video: VideoRow; cloud: string; onPlay: () => void; onDelete?: () => void }) {
   const ready = v.status === 'READY';
   const name = v.title || v.publicId;
 
@@ -32,10 +32,13 @@ export function VideoCard({ video: v, cloud, onPlay }: { video: VideoRow; cloud:
         <h2 className="truncate text-sm font-medium" title={name}>{name}</h2>
         <p className="mt-1 text-xs text-neutral-400">{formatBytes(v.size)} · {formatDate(v.createdAt)}</p>
         {v.error && <p className="mt-2 line-clamp-2 text-xs" title={v.error}>⚠ {v.error}</p>}
-        {ready && (
+        {ready && <p className="mt-1 truncate text-xs text-neutral-400">{v.qualities.join(', ')}</p>}
+        {(ready || onDelete) && (
           <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-            <span className="truncate font-mono text-xs text-neutral-400">{v.qualities.join(' · ')}</span>
-            <CopyButton label="Copy link" text={publicLink(cloud, v.publicId)} />
+            {ready ? <CopyButton label="Copy link" text={publicLink(cloud, v.publicId)} /> : <span />}
+            {onDelete && (
+              <button type="button" onClick={onDelete} aria-label={`Delete ${name}`} className="text-sm text-neutral-500 transition hover:text-white">Delete</button>
+            )}
           </div>
         )}
       </div>

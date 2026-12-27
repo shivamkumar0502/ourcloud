@@ -8,7 +8,7 @@ export function startMonitor({ requestCheck, log }) {
   const missingSince = new Map();
 
   async function queueEverythingOn(nodeId) {
-    const blobs = await Blob.find({ $or: [{ nodes: nodeId }, { 'pieces.node': nodeId }] }).select('key').lean();
+    const blobs = await Blob.find({ deleting: { $ne: true }, $or: [{ nodes: nodeId }, { 'pieces.node': nodeId }] }).select('key').lean();
     for (const b of blobs) await requestCheck(b.key);
     log(`queued ${blobs.length} repair jobs for ${nodeId}`);
   }
@@ -47,6 +47,7 @@ export function startMonitor({ requestCheck, log }) {
   const safetyScan = async () => {
     const dead = await redis.sMembers('nodes:dead');
     const weak = await Blob.find({
+      deleting: { $ne: true },
       $or: [
         { scheme: 'replica', 'nodes.2': { $exists: false } },   // fewer than 3 copies
         { scheme: 'replica', nodes: { $in: dead } },

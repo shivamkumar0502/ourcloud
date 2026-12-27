@@ -2,7 +2,9 @@ import express from 'express';
 import { Account, ApiKey, Video } from '../db.js';
 import { hashPassword, verifyPassword, encrypt, newApiKey, newApiSecret } from '../crypto.js';
 import { createLoginToken, requireLogin } from '../session.js';
-import { createUpload } from './uploads.js';
+import { createUpload, uploadLimit } from './uploads.js';
+import { finishDelete, markDeleted } from '../deleteVideo.js';
+import { clientIp, forgive, hit, rateLimit, tooMany } from '../rateLimit.js';
 import { newPublicId } from '../../sdk/index.js';
 
 export const accountsRouter = express.Router();
@@ -11,7 +13,7 @@ accountsRouter.use(express.json());
 // ---------- Account: signup, login, me, logout everywhere ----------
 
 // SIGN UP: create the account and log the person in straight away
-accountsRouter.post('/accounts/signup', async (req, res) => {
+accountsRouter.post('/accounts/signup', rateLimit('signup', { max: 10, seconds: 3600 }), async (req, res) => {
   const { email, password, cloudName } = req.body ?? {};
 
   if (typeof email !== 'string' || !email || typeof password !== 'string' || password.length < 8) {
@@ -32,6 +34,8 @@ accountsRouter.post('/accounts/signup', async (req, res) => {
   res.status(201).json({ cloudName, ...createLoginToken(account) });
 });
 
+const LOGIN_WINDOW = 15 * 60;
+
 // LOG IN: email + password → a token valid for 8 hours
 accountsRouter.post('/accounts/login', async (req, res) => {
   const { email, password } = req.body ?? {};
@@ -39,6 +43,12 @@ accountsRouter.post('/accounts/login', async (req, res) => {
   if (typeof email !== 'string' || typeof password !== 'string') {
     return res.status(400).json({ error: 'email and password are required' });
   }
+  // Password guessing: 10 tries per person and address, 50 per address, every 15 minutes
+  const ip = clientIp(req);
+  const who = `${ip}|${email.toLowerCase().slice(0, 200)}`;
+  const wait = await hit('login', who, 10, LOGIN_WINDOW) || await hit('login-ip', ip, 50, LOGIN_WINDOW);
+  if (wait) return tooMany(res, wait);
+
   const account = await Account.findOne({ email });
 
   // Same message for "no such email" and "wrong password":
@@ -47,6 +57,7 @@ accountsRouter.post('/accounts/login', async (req, res) => {
     return res.status(401).json({ error: 'Wrong email or password' });
   }
 
+  forgive('login', who, LOGIN_WINDOW);   // the right password: start counting from zero
   res.json({ cloudName: account.cloudName, ...createLoginToken(account) });
 });
 
@@ -72,7 +83,7 @@ async function createKey(cloudName, role) {
 }
 
 // CREATE a key
-accountsRouter.post('/keys', requireLogin, async (req, res) => {
+accountsRouter.post('/keys', requireLogin, rateLimit('keys', { max: 30, seconds: 3600, by: (req) => req.cloudName }), async (req, res) => {
   const role = req.body?.role;
   if (!['admin', 'upload', 'read'].includes(role)) {
     return res.status(400).json({ error: 'role must be admin, upload or read' });
@@ -114,6 +125,9 @@ accountsRouter.post('/videos', requireLogin, async (req, res) => {
   if (title !== undefined && typeof title !== 'string') {
     return res.status(400).json({ error: 'title must be text' });
   }
+  const wait = await uploadLimit(req.cloudName);
+  if (wait) return tooMany(res, wait);
+
   res.status(201).json(await createUpload({
     cloudName: req.cloudName,
     publicId: newPublicId(),
@@ -123,7 +137,7 @@ accountsRouter.post('/videos', requireLogin, async (req, res) => {
 });
 
 accountsRouter.get('/videos', requireLogin, async (req, res) => {
-  const videos = await Video.find({ cloudName: req.cloudName })
+  const videos = await Video.find({ cloudName: req.cloudName, status: { $ne: 'DELETING' } })
     .sort({ createdAt: -1 })
     .limit(100)
     .lean();
@@ -138,4 +152,12 @@ accountsRouter.get('/videos', requireLogin, async (req, res) => {
     error: v.error,
     createdAt: v.createdAt,
   })));
+});
+
+// DELETE a video, in any state. It disappears at once; its files are deleted in the background.
+accountsRouter.delete('/videos/:publicId', requireLogin, async (req, res) => {
+  const video = await markDeleted(req.cloudName, req.params.publicId);
+  if (!video) return res.status(404).json({ error: 'Video not found' });
+  finishDelete(video).catch((error) => console.log(`Delete ${video.publicId}: ${error.message} (will try again)`));
+  res.status(202).json({ deleted: video.publicId });
 });

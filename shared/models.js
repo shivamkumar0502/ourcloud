@@ -23,7 +23,7 @@ export function defineModels(mongoose) {
     cloudName: { type: String, required: true },
     publicId: { type: String, required: true },
     title: String,                       // the original file name (dashboard uploads)
-    status: { type: String, enum: ['UPLOADING', 'UPLOADED', 'PROCESSING', 'READY', 'FAILED'], default: 'UPLOADING' },
+    status: { type: String, enum: ['UPLOADING', 'UPLOADED', 'PROCESSING', 'READY', 'FAILED', 'DELETING'], default: 'UPLOADING' },
     totalSize: Number,
     chunkSize: Number,
     totalChunks: Number,
@@ -34,6 +34,7 @@ export function defineModels(mongoose) {
     renditions: Array,
     error: String,
     readyAt: Date,
+    deletedAt: Date,
   }, { timestamps: true });
   videoSchema.index({ cloudName: 1, publicId: 1 }, { unique: true });
   const Video = mongoose.models.Video || mongoose.model('Video', videoSchema);
@@ -56,8 +57,10 @@ export function defineModels(mongoose) {
     segments: [{                       // part: where each segment sits
       name: String, piece: Number, offset: Number, length: Number, sha256: String, _id: false,
     }],
+    deleting: Boolean,                 // the video was deleted: repair must not rebuild it
     lastCheckedAt: Date,               // last full check by repair/scrubber
   }, { timestamps: true });
+  blobSchema.index({ cloudName: 1, publicId: 1 });
   blobSchema.index({ nodes: 1 });
   blobSchema.index({ 'pieces.node': 1 });
   blobSchema.index({ lastCheckedAt: 1 });

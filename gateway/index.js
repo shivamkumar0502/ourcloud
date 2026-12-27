@@ -12,6 +12,8 @@ await connectRedis();
 await connectKafka();
 
 const app = express();
+// How many proxies (nginx, load balancer) stand in front of us. Needed to see the visitor's real IP address.
+app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
 
 // Upload routes FIRST: chunks must arrive as a raw stream, before any JSON parser.
 app.use(uploadsRouter);

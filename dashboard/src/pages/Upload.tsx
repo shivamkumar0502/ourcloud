@@ -66,7 +66,7 @@ function DropZone() {
 
 function Progress() {
   const { session } = useAuth();
-  const { state, pause, resume, reset } = useUpload();
+  const { state, pause, resume, reset, cancel } = useUpload();
   const [watching, setWatching] = useState(false);
   const { phase } = state;
   const percent = state.size ? Math.min(100, Math.floor((state.sent / state.size) * 100)) : 0;
@@ -100,7 +100,7 @@ function Progress() {
           {state.error && <div className="mt-6"><ErrorText message={`${state.error}. Your progress is saved: click Resume to continue.`} /></div>}
           <div className="mt-6 flex gap-3">
             {phase === 'uploading' ? <Button variant="outline" onClick={pause}>Pause</Button> : <Button onClick={resume}>Resume</Button>}
-            <Button variant="ghost" onClick={() => { if (confirm('Cancel this upload?')) reset(); }}>Cancel</Button>
+            <Button variant="ghost" onClick={() => { if (confirm('Cancel this upload? What was already sent will be deleted.')) cancel(); }}>Cancel</Button>
           </div>
         </>
       )}

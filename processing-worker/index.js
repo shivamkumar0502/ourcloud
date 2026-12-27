@@ -1,11 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Kafka } from 'kafkajs';
-import { connectDb, Video } from './db.js';
-import { redis } from './cluster.js';
+import { connectDb, Video, Blob } from './db.js';
+import { cluster, redis } from './cluster.js';
 import { VideoError, probe, planRenditions, encodeRendition, makeThumbnail } from './ffmpeg.js';
 import { measureRendition, codecsFor, buildMasterPlaylist } from './hls.js';
 import { downloadOriginal, storeFile, storePart, deleteChunks } from './storage.js';
+import { purgeVideo } from '../shared/purge.js';
 import { SEGMENTS_PER_PART } from '../shared/settings.js';
 
 // One folder per process, so two workers can never delete each other's files
@@ -26,6 +27,14 @@ async function requestCheck(key) {
 let stopping = false;   // true after Ctrl+C
 
 const segmentNumber = (file) => Number(file.match(/\d+/)[0]);
+
+// Did somebody delete the video while we were working? Then also delete what we already stored.
+async function wasDeleted(video) {
+  if (await Video.exists({ _id: video._id, status: { $ne: 'DELETING' } })) return false;
+  log(`${video.publicId}: deleted by its owner, stopping`);
+  await purgeVideo({ Blob, cluster, cloudName: video.cloudName, publicId: video.publicId });
+  return true;
+}
 
 // ---------- The whole job for ONE video ----------
 async function processVideo({ cloudName, publicId }) {
@@ -55,6 +64,7 @@ async function processVideo({ cloudName, publicId }) {
     // 4. Encode each quality, then store its segments as PARTS
     const renditions = [];
     for (const quality of plan) {
+      if (await wasDeleted(video)) return;
       const dir = path.join(workDir, 'hls', quality.name);
       await fs.mkdir(dir, { recursive: true });
       await encodeRendition(original, dir, quality, source);
@@ -89,6 +99,7 @@ async function processVideo({ cloudName, publicId }) {
       { _id: video._id, status: 'PROCESSING' },
       { status: 'READY', source, renditions, readyAt: new Date() },
     );
+    if (result.modifiedCount === 0 && await wasDeleted(video)) return;
     if (result.modifiedCount === 0) return log(`${publicId}: another worker already finished it`);
     log(`${publicId}: READY`);
 

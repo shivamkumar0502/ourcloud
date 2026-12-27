@@ -14,7 +14,7 @@ const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 //   - missing → recreate it on a healthy node in the SAME zone
 export async function checkBlob(key, log) {
   const blob = await Blob.findOne({ key });
-  if (!blob) return;
+  if (!blob || blob.deleting) return;
   const alive = await cluster.aliveNodes();
   const aliveIds = new Set(alive.map((n) => n.id));
 

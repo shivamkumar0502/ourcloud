@@ -5,6 +5,7 @@ import type { VideoRow } from '../api';
 import { useAuth } from '../auth';
 import { ErrorText, linkButton, PageHeader } from '../components/ui';
 import { VideoCard } from '../components/VideoCard';
+import { DeleteDialog } from '../components/DeleteDialog';
 import { VideoModal } from '../components/VideoModal';
 
 export function Videos() {
@@ -12,6 +13,7 @@ export function Videos() {
   const cloud = session?.cloudName ?? '';
   const [videos, setVideos] = useState<VideoRow[] | null>(null);
   const [playing, setPlaying] = useState<VideoRow | null>(null);
+  const [deleting, setDeleting] = useState<VideoRow | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
@@ -46,9 +48,16 @@ export function Videos() {
         </div>
       )}
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {videos?.map((v) => <VideoCard key={v.publicId} video={v} cloud={cloud} onPlay={() => setPlaying(v)} />)}
+        {videos?.map((v) => <VideoCard key={v.publicId} video={v} cloud={cloud} onPlay={() => setPlaying(v)} onDelete={() => setDeleting(v)} />)}
       </div>
 
+      {deleting && (
+        <DeleteDialog
+          video={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => { setVideos((rows) => rows?.filter((v) => v.publicId !== deleting.publicId) ?? null); setDeleting(null); }}
+        />
+      )}
       {playing && <VideoModal video={{ ...playing, cloud }} onClose={() => setPlaying(null)} />}
     </>
   );

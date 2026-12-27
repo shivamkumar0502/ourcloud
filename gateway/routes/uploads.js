@@ -8,6 +8,7 @@ import { publish, requestCheck } from '../kafka.js';
 import { waitForQuorum } from '../../shared/cluster.js';
 import { pickReplicaNodes } from '../../shared/placement.js';
 import { WRITE_QUORUM } from '../../shared/settings.js';
+import { hit, tooMany } from '../rateLimit.js';
 
 export const uploadsRouter = express.Router();
 
@@ -38,7 +39,7 @@ async function loadUpload(req, res) {
   const token = req.headers['x-upload-token'] || '';
 
   // Same answer for "no such upload" and "wrong token": don't reveal which uploads exist
-  if (!video || !safeEqual(sha256(token), video.uploadTokenHash)) {
+  if (!video || video.status === 'DELETING' || !safeEqual(sha256(token), video.uploadTokenHash)) {
     res.status(401).json({ error: 'Unknown upload or wrong upload token' });
     return null;
   }
@@ -52,6 +53,9 @@ function missingChunks(video) {
   for (let n = 0; n < video.totalChunks; n++) if (!received.has(n)) missing.push(n);
   return missing;
 }
+
+// New uploads per cloud and hour, from the dashboard and from customers' apps together
+export const uploadLimit = (cloudName) => hit('upload', cloudName, Number(process.env.UPLOADS_PER_HOUR || 100), 3600);
 
 // Creates the upload record and its secret token.
 // Used by START (signed URL, for customers' apps) and by the dashboard (logged-in person).
@@ -81,6 +85,9 @@ uploadsRouter.post('/uploads/start', express.json(), async (req, res) => {
   if (totalSize > Number(req.query.max_bytes)) {
     return res.status(413).json({ error: `File is ${totalSize} bytes, this URL allows at most ${req.query.max_bytes}` });
   }
+
+  const wait = await uploadLimit(req.query.cloud);
+  if (wait) return tooMany(res, wait);
 
   try {
     res.status(201).json(await createUpload({ cloudName: req.query.cloud, publicId: req.query.public_id, totalSize }));
