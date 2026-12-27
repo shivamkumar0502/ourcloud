@@ -7,6 +7,15 @@ const Player = lazy(() => import('./Player'));   // the player is big: load it o
 
 export type Watch = Playable & { title?: string };
 
+// The player as the owner sees it: not counted in the statistics
+export function VideoFrame({ video, autoPlay }: { video: Playable; autoPlay?: boolean }) {
+  return (
+    <Suspense fallback={<div className="aspect-video w-full bg-neutral-950" />}>
+      <Player src={playUrl(video, 'master.m3u8')} poster={playUrl(video, 'thumb.jpg')} resumeKey={`${video.cloud}/${video.publicId}`} autoPlay={autoPlay} />
+    </Suspense>
+  );
+}
+
 export function VideoModal({ video, onClose }: { video: Watch; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -31,9 +40,7 @@ export function VideoModal({ video, onClose }: { video: Watch; onClose: () => vo
           </div>
           <button onClick={onClose} className="shrink-0 text-sm text-neutral-400 transition hover:text-white">Close ✕</button>
         </div>
-        <Suspense fallback={<div className="aspect-video w-full bg-neutral-950" />}>
-          <Player src={playUrl(video, 'master.m3u8')} />
-        </Suspense>
+        <VideoFrame video={video} autoPlay />
         <div className="mt-4 border-t border-neutral-800 pt-4">
           <CopyButton label={video.playToken ? 'Copy 6-hour link' : 'Copy video link'} text={shareLink(video)} />
         </div>

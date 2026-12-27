@@ -1,14 +1,14 @@
 import { playUrl, shareLink } from '../api';
 import type { VideoRow } from '../api';
 import { formatBytes, formatDate, formatDuration } from '../format';
+import { Link } from 'react-router';
 import { CopyButton, StatusBadge } from './ui';
 
-export function VideoCard({ video: v, cloud, onPlay, onDelete, onVisibility }: {
+export function VideoCard({ video: v, cloud, onPlay, onDelete }: {
   video: VideoRow;
   cloud: string;
   onPlay: () => void;
   onDelete?: () => void;
-  onVisibility?: () => void;
 }) {
   const ready = v.status === 'READY';
   const name = v.title || v.publicId;
@@ -38,7 +38,7 @@ export function VideoCard({ video: v, cloud, onPlay, onDelete, onVisibility }: {
 
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-center gap-2">
-          <h2 className="truncate text-sm font-medium" title={name}>{name}</h2>
+          <h2 className="truncate text-sm font-medium" title={name}><Link to={`/videos/${v.publicId}`} className="hover:underline">{name}</Link></h2>
           {isPrivate && <span className="shrink-0 bg-neutral-800 px-1.5 py-0.5 text-xs">Private</span>}
         </div>
         <p className="mt-1 text-xs text-neutral-400">{formatBytes(v.size)} · {formatDate(v.createdAt)}</p>
@@ -46,11 +46,7 @@ export function VideoCard({ video: v, cloud, onPlay, onDelete, onVisibility }: {
         {ready && <p className="mt-1 truncate text-xs text-neutral-400">{v.qualities.join(', ')}</p>}
         <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-4">
           {ready && <CopyButton label={isPrivate ? 'Copy 6-hour link' : 'Copy link'} text={shareLink(playable)} />}
-          {onVisibility && (
-            <button type="button" onClick={onVisibility} className="text-sm text-neutral-400 transition hover:text-white">
-              {isPrivate ? 'Make public' : 'Make private'}
-            </button>
-          )}
+          <Link to={`/videos/${v.publicId}`} className="text-sm text-neutral-400 transition hover:text-white">Embed and stats</Link>
           {onDelete && (
             <button type="button" onClick={onDelete} aria-label={`Delete ${name}`} className="text-sm text-neutral-400 transition hover:text-white">Delete</button>
           )}

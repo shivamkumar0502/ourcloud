@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
-import type { Me, VideoRow, Visibility } from '../api';
+import type { Folder, Me, VideoRow, Visibility } from '../api';
 import { useAuth } from '../auth';
 import { formatBytes } from '../format';
 import { Button, ErrorText, linkButtonOutline, PageHeader } from '../components/ui';
@@ -35,6 +35,10 @@ function DropZone() {
   const [over, setOver] = useState(false);
   const [visibility, setVisibility] = useState<Visibility>(lastVisibility);
   const [me, setMe] = useState<Me | null>(null);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [params, setParams] = useSearchParams();
+  const folderId = params.get('folder') ?? '';
+  useEffect(() => { api<Folder[]>('/folders').then(setFolders).catch(() => {}); }, []);
   useEffect(() => { api<Me>('/accounts/me').then(setMe).catch(() => {}); }, [state.error]);
 
   function choose(next: Visibility) {
@@ -46,7 +50,7 @@ function DropZone() {
     event.preventDefault();
     setOver(false);
     const file = event.dataTransfer.files[0];
-    if (file) start(file, visibility);
+    if (file) start(file, { visibility, folderId: folderId || undefined });
   }
 
   return (
@@ -71,6 +75,15 @@ function DropZone() {
           ))}
         </div>
       </fieldset>
+      {folders.length > 0 && (
+        <label className="mb-6 block text-sm">
+          <span className="text-neutral-400">Folder</span>
+          <select value={folderId} onChange={(e) => setParams(e.target.value ? { folder: e.target.value } : {}, { replace: true })} className="mt-3 block w-full border border-neutral-800 bg-black px-3 py-2.5 sm:max-w-sm">
+            <option value="">No folder</option>
+            {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </label>
+      )}
       <div
         onDragOver={(e) => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
@@ -92,7 +105,7 @@ function DropZone() {
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = '';                 // so the same file can be chosen again
-            if (file) start(file, visibility);
+            if (file) start(file, { visibility, folderId: folderId || undefined });
           }}
         />
       </div>

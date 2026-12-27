@@ -5,7 +5,7 @@ export type VideoStatus = 'UPLOADING' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'F
 
 export type Session = { token: string; cloudName: string; expiresAt: string };
 export type Visibility = 'public' | 'private';
-export type Me = { cloudName: string; email: string; emailVerified: boolean; plan: { id: 'free' | 'starter' | 'pro'; name: string }; storage: Meter & { maxUpload: number }; streaming: Meter };
+export type Me = { cloudName: string; email: string; emailVerified: boolean; plan: { id: 'free' | 'starter' | 'pro'; name: string }; storage: Meter & { maxUpload: number }; streaming: Meter; videos: { ready: number; inProgress: number; failed: number } };
 export type Meter = { used: number; limit: number };
 export type ApiKeyRow = { apiKey: string; role: Role; status: 'active' | 'revoked'; lastUsedAt?: string; createdAt: string };
 export type NewKey = { apiKey: string; apiSecret: string; role: Role; warning: string };
@@ -13,6 +13,7 @@ export type VideoRow = {
   publicId: string;
   title?: string;
   visibility: Visibility;
+  folderId?: string;
   playToken?: string;          // private videos only: lets the owner watch
   status: VideoStatus;
   size?: number;
@@ -21,6 +22,9 @@ export type VideoRow = {
   error?: string;
   createdAt: string;
 };
+
+export type VideoPage = { videos: VideoRow[]; next: string | null };
+export type Folder = { id: string; name: string; videos: number };
 
 // What the Gateway answers when an upload starts
 export type StartedUpload = { cloudName: string; publicId: string; uploadToken: string; chunkSize: number; totalChunks: number };
@@ -85,3 +89,6 @@ export const playUrl = (v: Playable, file: string) =>
 
 // The full URL to give to a player on any website
 export const shareLink = (v: Playable) => `${window.location.origin}${playUrl(v, 'master.m3u8')}`;
+
+// The page with our player, for <iframe>
+export const embedUrl = (cloud: string, publicId: string) => `${window.location.origin}/embed/${cloud}/${publicId}`;

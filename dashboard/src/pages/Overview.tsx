@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api';
-import type { ApiKeyRow, Me, VideoRow } from '../api';
+import type { ApiKeyRow, Me, VideoPage, VideoRow } from '../api';
 import { useAuth } from '../auth';
 import { formatDate } from '../format';
 import { Button, ErrorText, linkButton, PageHeader, UsageBar } from '../components/ui';
@@ -18,22 +18,21 @@ export function Overview() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([api<Me>('/accounts/me'), api<ApiKeyRow[]>('/keys'), api<VideoRow[]>('/videos')])
+    Promise.all([api<Me>('/accounts/me'), api<ApiKeyRow[]>('/keys'), api<VideoPage>('/videos')])
       .then(([meData, keyData, videoData]) => {
         setMe(meData);
         setKeys(keyData);
-        setVideos(videoData);
+        setVideos(videoData.videos);
         setLoaded(true);
       })
       .catch((err) => setError(err.message));
   }, []);
 
-  const count = (...statuses: string[]) => videos.filter((v) => statuses.includes(v.status)).length;
-  const failed = count('FAILED');
+  const failed = me?.videos.failed ?? 0;
   const stats = [
-    { label: 'Videos ready', value: count('READY') },
-    { label: 'In progress', value: count('UPLOADING', 'UPLOADED', 'PROCESSING') },
-    { label: 'Private', value: videos.filter((v) => v.visibility === 'private').length },
+    { label: 'Videos ready', value: me?.videos.ready },
+    { label: 'In progress', value: me?.videos.inProgress },
+    { label: 'Failed', value: failed },
     { label: 'Active API keys', value: keys.filter((k) => k.status === 'active').length },
   ];
 

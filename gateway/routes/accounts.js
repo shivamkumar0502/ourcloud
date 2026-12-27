@@ -7,8 +7,8 @@ import { byEmail, startVerification } from './email.js';
 import { mailEnabled } from '../mail.js';
 import { planOf } from '../plans.js';
 import { streamingOf } from '../usage.js';
-import { ownerPlayToken } from '../playToken.js';
 import { FileTooBigError, StorageFullError, storageOf } from '../storage.js';
+import { findFolder } from '../folders.js';
 import { finishDelete, markDeleted } from '../deleteVideo.js';
 import { clientIp, forgive, hit, rateLimit, tooMany } from '../rateLimit.js';
 import { newPublicId } from '../../sdk/index.js';
@@ -68,6 +68,15 @@ accountsRouter.post('/accounts/login', async (req, res) => {
   res.json({ cloudName: account.cloudName, ...createLoginToken(account) });
 });
 
+async function countVideos(cloudName) {
+  const groups = await Video.aggregate([
+    { $match: { cloudName, status: { $ne: 'DELETING' } } },
+    { $group: { _id: '$status', count: { $sum: 1 } } },
+  ]);
+  const of = (...statuses) => groups.filter((g) => statuses.includes(g._id)).reduce((sum, g) => sum + g.count, 0);
+  return { ready: of('READY'), inProgress: of('UPLOADING', 'UPLOADED', 'PROCESSING'), failed: of('FAILED') };
+}
+
 // WHO AM I: lets the dashboard check its token
 accountsRouter.get('/accounts/me', requireLogin, async (req, res) => {
   res.json({
@@ -77,6 +86,7 @@ accountsRouter.get('/accounts/me', requireLogin, async (req, res) => {
     plan: planOf(req.account),
     storage: await storageOf(req.cloudName),
     streaming: await streamingOf(req.account),
+    videos: await countVideos(req.cloudName),
   });
 });
 
@@ -137,7 +147,7 @@ const VISIBILITIES = ['public', 'private'];
 // START an upload from the dashboard. The person is logged in, so no API key or signed URL is needed.
 // After this, the browser uses the same /uploads/... routes as every other app.
 accountsRouter.post('/videos', requireLogin, requireVerified, async (req, res) => {
-  const { totalSize, title, visibility = 'public' } = req.body ?? {};
+  const { totalSize, title, folderId, visibility = 'public' } = req.body ?? {};
   if (!Number.isInteger(totalSize) || totalSize < 1) {
     return res.status(400).json({ error: 'totalSize (in bytes) is required' });
   }
@@ -145,6 +155,7 @@ accountsRouter.post('/videos', requireLogin, requireVerified, async (req, res) =
     return res.status(400).json({ error: 'title must be text' });
   }
   if (!VISIBILITIES.includes(visibility)) return res.status(400).json({ error: 'visibility must be public or private' });
+  if (folderId && !await findFolder(req.cloudName, folderId)) return res.status(404).json({ error: 'Folder not found' });
   const wait = await uploadLimit(req.cloudName);
   if (wait) return tooMany(res, wait);
 
@@ -154,53 +165,13 @@ accountsRouter.post('/videos', requireLogin, requireVerified, async (req, res) =
       publicId: newPublicId(),
       totalSize,
       visibility,
+      folderId: folderId || undefined,
       title: title?.trim().slice(0, 200) || undefined,
     }));
   } catch (error) {
     if (error instanceof StorageFullError || error instanceof FileTooBigError) return res.status(error.status).json({ error: error.message });
     throw error;
   }
-});
-
-// What the dashboard shows about one video
-const toRow = (v) => ({
-  publicId: v.publicId,
-  title: v.title,
-  status: v.status,
-  visibility: v.visibility ?? 'public',
-  playToken: v.visibility === 'private' ? ownerPlayToken(v.cloudName, v.publicId) : undefined,
-  size: v.totalSize,
-  duration: v.source?.duration,
-  qualities: (v.renditions || []).map((r) => r.name),
-  error: v.error,
-  createdAt: v.createdAt,
-});
-
-accountsRouter.get('/videos', requireLogin, async (req, res) => {
-  const videos = await Video.find({ cloudName: req.cloudName, status: { $ne: 'DELETING' } })
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
-  res.json(videos.map(toRow));
-});
-
-accountsRouter.get('/videos/:publicId', requireLogin, async (req, res) => {
-  const video = await Video.findOne({ cloudName: req.cloudName, publicId: req.params.publicId, status: { $ne: 'DELETING' } }).lean();
-  if (!video) return res.status(404).json({ error: 'Video not found' });
-  res.json(toRow(video));
-});
-
-// Make a video private or public
-accountsRouter.patch('/videos/:publicId', requireLogin, async (req, res) => {
-  const visibility = req.body?.visibility;
-  if (!VISIBILITIES.includes(visibility)) return res.status(400).json({ error: 'visibility must be public or private' });
-  const video = await Video.findOneAndUpdate(
-    { cloudName: req.cloudName, publicId: req.params.publicId, status: { $ne: 'DELETING' } },
-    { visibility },
-    { returnDocument: 'after' },
-  ).lean();
-  if (!video) return res.status(404).json({ error: 'Video not found' });
-  res.json(toRow(video));
 });
 
 // DELETE a video, in any state. It disappears at once; its files are deleted in the background.

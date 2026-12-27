@@ -60,7 +60,7 @@ export const uploadLimit = (cloudName) => hit('upload', cloudName, Number(proces
 
 // Creates the upload record and its secret token.
 // Used by START (signed URL, for customers' apps) and by the dashboard (logged-in person).
-export async function createUpload({ cloudName, publicId, totalSize, title, visibility = 'public' }) {
+export async function createUpload({ cloudName, publicId, totalSize, title, folderId, visibility = 'public' }) {
   const uploadToken = crypto.randomBytes(32).toString('base64url');
   const totalChunks = Math.ceil(totalSize / CHUNK_SIZE);
   await Video.create({
@@ -68,6 +68,7 @@ export async function createUpload({ cloudName, publicId, totalSize, title, visi
     publicId,
     title,
     visibility,
+    folderId,
     totalSize,
     chunkSize: CHUNK_SIZE,
     totalChunks,
