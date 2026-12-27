@@ -22,6 +22,8 @@ export function findRunning() {
   const root = fs.realpathSync(ROOT);
   return read('pgrep', ['-f', 'index.js|server.js|start-nodes.js|vite|scripts/start.js']).split('\n').filter(Boolean)
     .filter((pid) => ![process.pid, process.ppid].includes(Number(pid)))
+    // Only Node itself: an editor or shell with "index.js" in its command must never be stopped
+    .filter((pid) => /(^|\/)node$/.test(read('ps', ['-p', pid, '-o', 'comm=']).trim()))
     .map((pid) => ({ pid: Number(pid), folder: folderOf(pid) }))
     .map(({ pid, folder }) => ({ pid, service: folder === root ? 'npm start' : path.relative(root, folder) }))
     .filter((p) => FOLDERS.includes(p.service));

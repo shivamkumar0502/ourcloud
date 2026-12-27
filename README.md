@@ -16,3 +16,32 @@ npm test
 ```
 
 Open http://localhost:5173
+
+## Private videos
+
+A private video plays only with a link that your server signs. Create a `read` key on the API Keys page, then:
+
+```js
+import { createPlayUrl } from './sdk/index.js';
+
+app.get('/api/lectures/:id/play', requireStudent, (req, res) => {
+  // FIRST check that this student bought this course
+  res.json({
+    url: createPlayUrl({
+      gatewayUrl: process.env.GATEWAY_URL,
+      cloudName: process.env.CLOUD_NAME,
+      apiKey: process.env.READ_KEY,
+      apiSecret: process.env.READ_SECRET,
+      publicId: req.params.id,
+      expiresInSeconds: 3 * 3600,   // a little longer than the lecture
+    }),
+  });
+});
+```
+
+Give `url` to hls.js or a `<video>` tag. To upload as private, pass `visibility: 'private'` to `createUploadUrl`.
+Anyone who gets the link can watch until it expires. Revoking the key stops all of its links at once.
+
+## Settings
+
+See `gateway/.env.example`: storage limit, upload limits and email (SMTP).

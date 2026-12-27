@@ -4,12 +4,15 @@ export type Role = 'admin' | 'upload' | 'read';
 export type VideoStatus = 'UPLOADING' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED';
 
 export type Session = { token: string; cloudName: string; expiresAt: string };
-export type Me = { cloudName: string; email: string };
+export type Visibility = 'public' | 'private';
+export type Me = { cloudName: string; email: string; emailVerified: boolean; storage: { used: number; limit: number } };
 export type ApiKeyRow = { apiKey: string; role: Role; status: 'active' | 'revoked'; lastUsedAt?: string; createdAt: string };
 export type NewKey = { apiKey: string; apiSecret: string; role: Role; warning: string };
 export type VideoRow = {
   publicId: string;
   title?: string;
+  visibility: Visibility;
+  playToken?: string;          // private videos only: lets the owner watch
   status: VideoStatus;
   size?: number;
   duration?: number;
@@ -74,8 +77,10 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   return data as T;
 }
 
-// Public playback URLs (no login needed, same as any player on any website)
-export const playUrl = (cloud: string, publicId: string, file: string) => `/api/play/${cloud}/${publicId}/${file}`;
+// Playback URLs. A private video needs its token inside the path, so the player sends it with every request.
+export type Playable = { cloud: string; publicId: string; playToken?: string };
+export const playUrl = (v: Playable, file: string) =>
+  `/api/play/${v.cloud}/${v.publicId}/${v.playToken ? `s/${v.playToken}/` : ''}${file}`;
 
-// Full public URL a customer would give to a player
-export const publicLink = (cloud: string, publicId: string) => `${window.location.origin}${playUrl(cloud, publicId, 'master.m3u8')}`;
+// The full URL to give to a player on any website
+export const shareLink = (v: Playable) => `${window.location.origin}${playUrl(v, 'master.m3u8')}`;

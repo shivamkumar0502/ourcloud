@@ -3,6 +3,10 @@ import { Account, ApiKey, Video } from '../db.js';
 import { hashPassword, verifyPassword, encrypt, newApiKey, newApiSecret } from '../crypto.js';
 import { createLoginToken, requireLogin } from '../session.js';
 import { createUpload, uploadLimit } from './uploads.js';
+import { byEmail, startVerification } from './email.js';
+import { mailEnabled } from '../mail.js';
+import { ownerPlayToken } from '../playToken.js';
+import { StorageFullError, storageOf } from '../storage.js';
 import { finishDelete, markDeleted } from '../deleteVideo.js';
 import { clientIp, forgive, hit, rateLimit, tooMany } from '../rateLimit.js';
 import { newPublicId } from '../../sdk/index.js';
@@ -16,7 +20,7 @@ accountsRouter.use(express.json());
 accountsRouter.post('/accounts/signup', rateLimit('signup', { max: 10, seconds: 3600 }), async (req, res) => {
   const { email, password, cloudName } = req.body ?? {};
 
-  if (typeof email !== 'string' || !email || typeof password !== 'string' || password.length < 8) {
+  if (typeof email !== 'string' || !email.includes('@') || typeof password !== 'string' || password.length < 8) {
     return res.status(400).json({ error: 'email and password (8+ characters) are required' });
   }
   if (!/^[a-z0-9-]{3,30}$/.test(cloudName ?? '')) {
@@ -25,12 +29,13 @@ accountsRouter.post('/accounts/signup', rateLimit('signup', { max: 10, seconds: 
 
   let account;
   try {
-    account = await Account.create({ email, cloudName, passwordHash: hashPassword(password) });
+    account = await Account.create({ email: email.trim().toLowerCase(), cloudName, passwordHash: hashPassword(password) });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'cloudName or email already taken' });
     throw error;
   }
 
+  startVerification(account).catch((error) => console.log(`Email link failed: ${error.message}`));
   res.status(201).json({ cloudName, ...createLoginToken(account) });
 });
 
@@ -49,7 +54,7 @@ accountsRouter.post('/accounts/login', async (req, res) => {
   const wait = await hit('login', who, 10, LOGIN_WINDOW) || await hit('login-ip', ip, 50, LOGIN_WINDOW);
   if (wait) return tooMany(res, wait);
 
-  const account = await Account.findOne({ email });
+  const account = await Account.findOne(byEmail(email));
 
   // Same message for "no such email" and "wrong password":
   // don't tell an attacker which emails exist.
@@ -62,8 +67,13 @@ accountsRouter.post('/accounts/login', async (req, res) => {
 });
 
 // WHO AM I: lets the dashboard check its token
-accountsRouter.get('/accounts/me', requireLogin, (req, res) => {
-  res.json({ cloudName: req.account.cloudName, email: req.account.email });
+accountsRouter.get('/accounts/me', requireLogin, async (req, res) => {
+  res.json({
+    cloudName: req.account.cloudName,
+    email: req.account.email,
+    emailVerified: Boolean(req.account.emailVerifiedAt),
+    storage: await storageOf(req.cloudName),
+  });
 });
 
 // LOG OUT EVERYWHERE: every token issued before now stops working
@@ -71,6 +81,14 @@ accountsRouter.post('/accounts/logout-all', requireLogin, async (req, res) => {
   await Account.updateOne({ _id: req.account._id }, { $inc: { tokenVersion: 1 } });
   res.json({ message: 'Logged out on all devices' });
 });
+
+// When we can send email, an address must be confirmed before the account can store anything
+function requireVerified(req, res, next) {
+  if (mailEnabled() && !req.account.emailVerifiedAt) {
+    return res.status(403).json({ error: 'Please confirm your email first. We sent you a link' });
+  }
+  next();
+}
 
 // ---------- API keys: managed by a LOGGED-IN person ----------
 
@@ -83,7 +101,7 @@ async function createKey(cloudName, role) {
 }
 
 // CREATE a key
-accountsRouter.post('/keys', requireLogin, rateLimit('keys', { max: 30, seconds: 3600, by: (req) => req.cloudName }), async (req, res) => {
+accountsRouter.post('/keys', requireLogin, requireVerified, rateLimit('keys', { max: 30, seconds: 3600, by: (req) => req.cloudName }), async (req, res) => {
   const role = req.body?.role;
   if (!['admin', 'upload', 'read'].includes(role)) {
     return res.status(400).json({ error: 'role must be admin, upload or read' });
@@ -110,12 +128,13 @@ accountsRouter.delete('/keys/:apiKey', requireLogin, async (req, res) => {
 
 // ---------- Videos: for the dashboard ----------
 
+const VISIBILITIES = ['public', 'private'];
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_GB || 2) * 1024 ** 3;
 
 // START an upload from the dashboard. The person is logged in, so no API key or signed URL is needed.
 // After this, the browser uses the same /uploads/... routes as every other app.
-accountsRouter.post('/videos', requireLogin, async (req, res) => {
-  const { totalSize, title } = req.body ?? {};
+accountsRouter.post('/videos', requireLogin, requireVerified, async (req, res) => {
+  const { totalSize, title, visibility = 'public' } = req.body ?? {};
   if (!Number.isInteger(totalSize) || totalSize < 1) {
     return res.status(400).json({ error: 'totalSize (in bytes) is required' });
   }
@@ -125,15 +144,36 @@ accountsRouter.post('/videos', requireLogin, async (req, res) => {
   if (title !== undefined && typeof title !== 'string') {
     return res.status(400).json({ error: 'title must be text' });
   }
+  if (!VISIBILITIES.includes(visibility)) return res.status(400).json({ error: 'visibility must be public or private' });
   const wait = await uploadLimit(req.cloudName);
   if (wait) return tooMany(res, wait);
 
-  res.status(201).json(await createUpload({
-    cloudName: req.cloudName,
-    publicId: newPublicId(),
-    totalSize,
-    title: title?.trim().slice(0, 200) || undefined,
-  }));
+  try {
+    res.status(201).json(await createUpload({
+      cloudName: req.cloudName,
+      publicId: newPublicId(),
+      totalSize,
+      visibility,
+      title: title?.trim().slice(0, 200) || undefined,
+    }));
+  } catch (error) {
+    if (error instanceof StorageFullError) return res.status(error.status).json({ error: error.message });
+    throw error;
+  }
+});
+
+// What the dashboard shows about one video
+const toRow = (v) => ({
+  publicId: v.publicId,
+  title: v.title,
+  status: v.status,
+  visibility: v.visibility ?? 'public',
+  playToken: v.visibility === 'private' ? ownerPlayToken(v.cloudName, v.publicId) : undefined,
+  size: v.totalSize,
+  duration: v.source?.duration,
+  qualities: (v.renditions || []).map((r) => r.name),
+  error: v.error,
+  createdAt: v.createdAt,
 });
 
 accountsRouter.get('/videos', requireLogin, async (req, res) => {
@@ -141,17 +181,26 @@ accountsRouter.get('/videos', requireLogin, async (req, res) => {
     .sort({ createdAt: -1 })
     .limit(100)
     .lean();
+  res.json(videos.map(toRow));
+});
 
-  res.json(videos.map((v) => ({
-    publicId: v.publicId,
-    title: v.title,
-    status: v.status,
-    size: v.totalSize,
-    duration: v.source?.duration,
-    qualities: (v.renditions || []).map((r) => r.name),
-    error: v.error,
-    createdAt: v.createdAt,
-  })));
+accountsRouter.get('/videos/:publicId', requireLogin, async (req, res) => {
+  const video = await Video.findOne({ cloudName: req.cloudName, publicId: req.params.publicId, status: { $ne: 'DELETING' } }).lean();
+  if (!video) return res.status(404).json({ error: 'Video not found' });
+  res.json(toRow(video));
+});
+
+// Make a video private or public
+accountsRouter.patch('/videos/:publicId', requireLogin, async (req, res) => {
+  const visibility = req.body?.visibility;
+  if (!VISIBILITIES.includes(visibility)) return res.status(400).json({ error: 'visibility must be public or private' });
+  const video = await Video.findOneAndUpdate(
+    { cloudName: req.cloudName, publicId: req.params.publicId, status: { $ne: 'DELETING' } },
+    { visibility },
+    { returnDocument: 'after' },
+  ).lean();
+  if (!video) return res.status(404).json({ error: 'Video not found' });
+  res.json(toRow(video));
 });
 
 // DELETE a video, in any state. It disappears at once; its files are deleted in the background.

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from './api';
-import type { StartedUpload, VideoStatus } from './api';
+import type { StartedUpload, VideoStatus, Visibility } from './api';
 import { useAuth } from './auth';
 
 // The upload lives here, ABOVE the pages, so it keeps running while you visit other pages.
@@ -33,7 +33,7 @@ type Status = { status: VideoStatus; missing: number[]; renditions: string[]; er
 type UploadValue = {
   state: UploadState;
   unfinished: Saved | null;    // an upload that a page refresh interrupted
-  start: (file: File) => void;
+  start: (file: File, visibility: Visibility) => void;
   pause: () => void;
   resume: () => void;
   reset: () => void;
@@ -209,7 +209,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   }
 
   // ---------- The whole upload. Also used by Resume: the Gateway tells us what is missing ----------
-  async function run(file: File) {
+  async function run(file: File, visibility: Visibility = 'public') {
     controller.current?.abort();
     const mine = new AbortController();
     controller.current = mine;
@@ -219,7 +219,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     patch({ phase: 'uploading', error: '', speed: 0 });
     try {
       if (!job.current) {
-        const started = await api<StartedUpload>('/videos', { method: 'POST', body: { totalSize: file.size, title: file.name } });
+        const started = await api<StartedUpload>('/videos', { method: 'POST', body: { totalSize: file.size, title: file.name, visibility } });
         if (signal.aborted) return;
         const saved: Saved = { ...started, fileName: file.name, fileSize: file.size };
         sessionStorage.setItem(SAVED_KEY, JSON.stringify(saved));
@@ -262,7 +262,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   const value: UploadValue = {
     state,
     unfinished,
-    start: (file) => {
+    start: (file, visibility) => {
       if (!file.size) return setState({ ...IDLE, error: 'This file is empty.' });
       if (file.type && !file.type.startsWith('video/')) return setState({ ...IDLE, error: 'Please choose a video file.' });
       if (!window.crypto?.subtle) return setState({ ...IDLE, error: 'Uploads need a secure page: open the dashboard with https:// or on localhost.' });
@@ -272,7 +272,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       if (!same) forget();
       setUnfinished(null);
       setState({ ...IDLE, fileName: file.name, size: file.size });
-      void run(file);
+      void run(file, visibility);
     },
     pause: () => {
       controller.current?.abort();

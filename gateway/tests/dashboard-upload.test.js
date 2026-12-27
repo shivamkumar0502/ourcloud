@@ -20,6 +20,7 @@ let server;
 let base;
 before(async () => {
   mock.method(Account, 'findOne', async () => account);
+  mock.method(Video, 'aggregate', async () => []);
   server = express().use(accountsRouter).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://localhost:${server.address().port}`;

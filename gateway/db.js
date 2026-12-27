@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { defineModels } from '../shared/models.js';
 
-export const { Account, ApiKey, Video, Blob } = defineModels(mongoose);
+export const { Account, ApiKey, EmailToken, Video, Blob } = defineModels(mongoose);
 
 export async function connectDb() {
   await mongoose.connect(process.env.MONGO_URL);

@@ -4,6 +4,7 @@ import { connectRedis } from './cluster.js';
 import { connectKafka } from './kafka.js';
 import { accountsRouter } from './routes/accounts.js';
 import { uploadsRouter } from './routes/uploads.js';
+import { emailRouter } from './routes/email.js';
 import { playRouter } from './routes/play.js';
 import { startCleanupJob } from './cleanup.js';
 
@@ -19,6 +20,7 @@ app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
 app.use(uploadsRouter);
 app.use(playRouter);
 app.use(accountsRouter);
+app.use(emailRouter);
 
 startCleanupJob();
 

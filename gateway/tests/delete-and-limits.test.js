@@ -61,6 +61,7 @@ test('people can still log in when Redis is down', async () => {
 
 test('uploads per hour are limited', async () => {
   mock.method(Video, 'create', async () => {});
+  mock.method(Video, 'aggregate', async () => []);
   for (let i = 0; i < 3; i++) assert.equal((await send('POST', '/videos', { totalSize: 10 })).status, 201);
   assert.equal((await send('POST', '/videos', { totalSize: 10 })).status, 429);
 });
