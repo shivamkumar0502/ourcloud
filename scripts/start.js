@@ -1,5 +1,5 @@
 // npm start: runs the whole project in ONE terminal. Ctrl+C stops everything.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -23,7 +23,15 @@ if (running.length) {
 }
 for (const s of SERVICES) {
   const dir = path.join(ROOT, s.folder);
-  if (!fs.existsSync(path.join(dir, 'node_modules'))) giveUp(`Packages are missing. Run:  npm install --prefix ${s.folder}`);
+  // New code can need new packages (after git pull): install them instead of failing later
+  const { dependencies = {}, devDependencies = {} } = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  const missing = Object.keys({ ...dependencies, ...devDependencies })
+    .filter((name) => !fs.existsSync(path.join(dir, 'node_modules', name)));
+  if (missing.length) {
+    console.log(`${s.folder}: installing ${missing.join(', ')}`);
+    const result = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit', shell: process.platform === 'win32' });
+    if (result.status !== 0) giveUp(`Could not install the packages. Check your internet, then run:  npm install --prefix ${s.folder}`);
+  }
   if (s.folder !== 'dashboard' && !fs.existsSync(path.join(dir, '.env'))) giveUp(`${s.folder}/.env is missing.`);
 }
 
