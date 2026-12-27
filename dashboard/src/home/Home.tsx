@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 import { useAuth } from '../auth';
 import { Logo } from '../components/ui';
 import { PeriodSwitch } from '../components/PeriodSwitch';
-import { FOR_WHOM, included, PLAN_IDS, PLANS, rupees } from '../plans';
+import { PlanTable } from '../components/PlanTable';
+import { EXTRA, FOR_WHOM, included, perMonth, PLAN_IDS, PLANS, RECOMMENDED, rupees } from '../plans';
 import type { Period } from '../plans';
 import type { Scene } from './scene';
 
@@ -165,6 +166,13 @@ function Playback() {
   );
 }
 
+const QUESTIONS = [
+  ['Is money taken again by itself?', 'No. You pay once for 30 days or a year, with UPI, card or net banking. When the time is over, you decide.'],
+  ['What happens when my streaming is used up?', `On a paid plan your videos keep playing for another 20%. After that you can add ${EXTRA.gb} GB for ${rupees(EXTRA.rupees)}, which stays until you use it, or take a bigger plan. On Free, new plays stop until the next month.`],
+  ['Can I change my plan?', 'A bigger one at any time: the days you have already paid are converted. A smaller one when your paid time is over.'],
+  ['What happens to my videos when the plan ends?', 'Everything works for 7 more days. Then the limits of Free count. Your videos are not deleted, but you cannot upload more until you are below the limit.'],
+];
+
 function Pricing({ loggedIn }: { loggedIn: boolean }) {
   const [period, setPeriod] = useState<Period>('monthly');
   return (
@@ -176,21 +184,23 @@ function Pricing({ loggedIn }: { loggedIn: boolean }) {
       <div className="plans">
         {PLAN_IDS.map((id) => (
           <article key={id}>
-            <h3>{PLANS[id].name}</h3>
+            <h3>{PLANS[id].name}{id === RECOMMENDED && <span className="tag">Recommended</span>}</h3>
             <p className="soft">{FOR_WHOM[id]}</p>
-            <p className="price">{rupees(PLANS[id][period])}</p>
-            <p className="soft">{id === 'free' ? 'No card needed' : period === 'monthly' ? 'for 30 days' : `for a year, ${rupees(Math.round(PLANS[id].yearly / 12))} a month`}</p>
+            <p className="price">{rupees(perMonth(id, period))}<span> a month</span></p>
+            <p className="soft">{id === 'free' ? 'No card needed' : period === 'monthly' ? 'paid for 30 days' : `${rupees(PLANS[id].yearly)} paid once for a year`}</p>
             <ul>{included(id).map((line) => <li key={line}>{line}</li>)}</ul>
-            <Link to={loggedIn ? '/billing' : '/signup'} className={id === 'starter' ? 'btn' : 'btn line'}>
+            <Link to={loggedIn ? '/billing' : '/signup'} className={id === RECOMMENDED ? 'btn' : 'btn line'}>
               {id === 'free' ? 'Start free' : `Choose ${PLANS[id].name}`}
             </Link>
           </article>
         ))}
       </div>
-      <p className="soft">
-        Every plan has private videos, up to 1080p, resumable uploads and the SDK. Pay with UPI, card or net banking.
-        Nothing is charged again by itself.
-      </p>
+      <h3 className="sub">Compare the plans</h3>
+      <PlanTable />
+      <h3 className="sub">Questions about paying</h3>
+      <dl className="faq">
+        {QUESTIONS.map(([question, answer]) => <div key={question}><dt>{question}</dt><dd>{answer}</dd></div>)}
+      </dl>
     </section>
   );
 }

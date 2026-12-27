@@ -2,7 +2,7 @@ import express from 'express';
 import { Account, Payment } from '../db.js';
 import { requireOwner } from '../session.js';
 import { rateLimit } from '../rateLimit.js';
-import { PLANS, planOf, purchase } from '../plans.js';
+import { EXTRA, PLANS, planOf, purchase } from '../plans.js';
 import { forgetAnswer } from '../usage.js';
 import { capturedPayment, checkoutSignatureOk, createOrder, paymentsEnabled, webhookSignatureOk } from '../razorpay.js';
 
@@ -19,7 +19,11 @@ export async function activate(orderId, payment) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const account = await Account.findOne({ cloudName: order.cloudName });
     if (!account) throw new Error(`Account ${order.cloudName} is gone`);
-    if (!account.paidOrders?.includes(orderId)) {
+    if (order.plan === 'extra' && !account.paidOrders?.includes(orderId)) {
+      const result = await Account.updateOne({ _id: account._id, paidOrders: { $ne: orderId } }, { $inc: { extraBytes: order.gb * 1024 ** 3 }, $push: { paidOrders: orderId } });
+      if (result.modifiedCount === 0) continue;
+      console.log(`Paid: ${order.cloudName} → ${order.gb} GB extra`);
+    } else if (!account.paidOrders?.includes(orderId)) {
       const change = purchase(account, order.plan, order.period);
       // A cheaper plan paid while a bigger one runs (two open tabs): keep the money's worth, as days of the bigger plan
       const end = change.error
@@ -73,30 +77,32 @@ billingRouter.get('/billing', requireOwner, async (req, res) => {
     testMode: (process.env.RAZORPAY_KEY_ID ?? '').startsWith('rzp_test_'),
     plan: planOf(req.account).id,
     expiresAt: req.account.planExpiresAt,
-    payments: payments.map((p) => ({ paymentId: p.paymentId, plan: p.plan, period: p.period, rupees: p.amount / 100, paidAt: p.paidAt })),
+    payments: payments.map((p) => ({ paymentId: p.paymentId, plan: p.plan, period: p.period, gb: p.gb, rupees: p.amount / 100, paidAt: p.paidAt })),
   });
 });
 
 billingRouter.post('/billing/order', requireOwner, rateLimit('order', { max: 20, seconds: 3600, by: (req) => req.cloudName }), async (req, res) => {
   const { plan, period } = req.body ?? {};
+  const extra = plan === 'extra';
   // hasOwn: "constructor" and friends are not plans
-  if (typeof plan !== 'string' || !Object.hasOwn(PLANS, plan) || plan === 'free' || !['monthly', 'yearly'].includes(period)) {
+  if (!extra && (typeof plan !== 'string' || !Object.hasOwn(PLANS, plan) || plan === 'free' || !['monthly', 'yearly'].includes(period))) {
     return res.status(400).json({ error: 'Choose a plan, monthly or yearly' });
   }
   if (!paymentsEnabled()) return res.status(503).json({ error: 'Payments are not set up yet' });
-  const { error } = purchase(req.account, plan, period);
+  if (extra && planOf(req.account).id === 'free') return res.status(409).json({ error: 'Extra streaming is for paid plans. Choose a plan first' });
+  const { error } = extra ? {} : purchase(req.account, plan, period);
   if (error) return res.status(409).json({ error });
 
-  const amount = PLANS[plan][period] * 100;                    // paise. The price NEVER comes from the browser.
+  const amount = (extra ? EXTRA.rupees : PLANS[plan][period]) * 100;                    // paise. The price NEVER comes from the browser.
   let order;
   try {
-    order = await createOrder({ amount, currency: 'INR', receipt: `${req.cloudName.slice(0, 20)}-${Date.now()}`, notes: { cloudName: req.cloudName, plan, period } });
+    order = await createOrder({ amount, currency: 'INR', receipt: `${req.cloudName.slice(0, 20)}-${Date.now()}`, notes: { cloudName: req.cloudName, plan, ...(!extra && { period }) } });
   } catch (problem) {
     console.log(problem.message);
     return res.status(502).json({ error: 'The payment service does not answer. Please try again in a moment' });
   }
-  await Payment.create({ cloudName: req.cloudName, plan, period, amount, orderId: order.id });
-  res.status(201).json({ orderId: order.id, amount, currency: 'INR', keyId: process.env.RAZORPAY_KEY_ID, email: req.account.email, name: PLANS[plan].name });
+  await Payment.create({ cloudName: req.cloudName, plan, ...(extra ? { gb: EXTRA.gb } : { period }), amount, orderId: order.id });
+  res.status(201).json({ orderId: order.id, amount, currency: 'INR', keyId: process.env.RAZORPAY_KEY_ID, email: req.account.email, name: extra ? `${EXTRA.gb} GB extra streaming` : `${PLANS[plan].name} plan` });
 });
 
 billingRouter.post('/billing/verify', requireOwner, async (req, res) => {
