@@ -15,6 +15,8 @@ import { VideoDetail } from './pages/VideoDetail';
 import { Embed } from './pages/Embed';
 import { Live } from './pages/Live';
 import { Studio } from './pages/Studio';
+import { Buckets } from './pages/Buckets';
+import { BucketFiles } from './pages/BucketFiles';
 import { Upload } from './pages/Upload';
 import { ForgotPassword, JoinTeam, ResetPassword, VerifyEmail } from './pages/EmailLinks';
 import { UploadProvider } from './upload';
@@ -49,6 +51,8 @@ export function App() {
       <Route element={<RequireLogin><UploadProvider><Layout /></UploadProvider></RequireLogin>}>
         <Route path="/dashboard" element={<Overview />} />
         <Route path="/upload" element={<Upload />} />
+        <Route path="/buckets" element={<Buckets />} />
+        <Route path="/buckets/:name" element={<BucketFiles />} />
         <Route path="/live" element={<Live />} />
         <Route path="/live/:id" element={<Studio />} />
         <Route path="/videos" element={<Videos />} />

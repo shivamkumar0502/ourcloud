@@ -9,7 +9,7 @@ process.env.MASTER_KEY = '0'.repeat(64);
 process.env.JWT_SECRET = 'test-secret';
 process.env.KAFKA_BROKER = 'localhost:1';
 
-const { Account, Video } = await import('../db.js');
+const { FilePart, Account, Video } = await import('../db.js');
 const { createLoginToken } = await import('../session.js');
 const { accountsRouter } = await import('../routes/accounts.js');
 const { createCluster, NODES } = await import('../../shared/cluster.js');
@@ -20,6 +20,7 @@ let server;
 let base;
 before(async () => {
   mock.method(Account, 'findOne', async () => account);
+  mock.method(FilePart, 'aggregate', async () => []);
   mock.method(Video, 'aggregate', async () => []);
   server = express().use(accountsRouter).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));

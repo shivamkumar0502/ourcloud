@@ -49,7 +49,7 @@ export function startMonitor({ requestCheck, log }) {
     const weak = await Blob.find({
       deleting: { $ne: true },
       $or: [
-        { scheme: 'replica', 'nodes.2': { $exists: false } },   // fewer than 3 copies
+        { scheme: 'replica', nodes: { $ne: 'R2' }, 'nodes.2': { $exists: false } },   // fewer than 3 copies
         { scheme: 'replica', nodes: { $in: dead } },
         { scheme: 'ec', 'pieces.node': null },
         { scheme: 'ec', 'pieces.node': { $in: dead } },

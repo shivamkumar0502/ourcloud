@@ -10,6 +10,7 @@ import type { Period } from '../plans';
 import type { Scene } from './scene';
 
 const ZONES = ['A', 'B', 'C'];
+const OWN_NODES = __OWN_NODES__;
 
 function zoneMessage(on: boolean[]) {
   const off = ZONES.filter((_, i) => !on[i]);
@@ -30,7 +31,7 @@ function Hero() {
   useEffect(() => {
     let gone = false;
     import('./scene')
-      .then(({ createScene }) => { if (!gone && host.current) scene.current = createScene(host.current, toggle); })
+      .then(({ createScene }) => { if (!gone && host.current) scene.current = createScene(host.current, OWN_NODES ? toggle : () => {}); })
       .catch(() => setHas3d(false));               // no WebGL: the text and buttons still work
     return () => { gone = true; scene.current?.dispose(); scene.current = null; };
   }, []);
@@ -54,12 +55,13 @@ function Hero() {
 
       <div className="hero-body">
         <div className="hero-text">
-          <h1>Pull the plug. The video keeps playing.</h1>
-          <p>
+          <h1>{OWN_NODES ? 'Pull the plug. The video keeps playing.' : 'Your classes, live and recorded, on your own website.'}</h1>
+          {!OWN_NODES && <p>ourcloud hosts video for teachers and apps: uploads that survive bad internet, live classes with chat and polls, private links with a watermark, and storage for every other file.</p>}
+          {OWN_NODES && <p>
             ourcloud hosts video for your app. It cuts every video into nine pieces, keeps them in three separate
             zones, and needs only five to play it.
-          </p>
-          <div className="try">
+          </p>}
+          {OWN_NODES && <div className="try">
             <p id="try-label">Try it: switch a zone off</p>
             <div role="group" aria-labelledby="try-label" className="switches">
               {ZONES.map((name, i) => (
@@ -69,7 +71,7 @@ function Hero() {
               ))}
             </div>
             <p className="message" aria-live="polite">{zoneMessage(zones)}</p>
-          </div>
+          </div>}
         </div>
         {has3d && <div ref={host} className="stage" />}
       </div>
@@ -212,7 +214,7 @@ function Footer({ loggedIn }: { loggedIn: boolean }) {
     <footer className="footer">
       <div className="footer-about">
         <Logo />
-        <p>Video hosting that survives losing a whole storage zone. Designed and built by Shivam Kumar.</p>
+        <p>{OWN_NODES ? 'Video hosting that survives losing a whole storage zone.' : 'Video hosting and live classes.'} Designed and built by Shivam Kumar.</p>
       </div>
       <nav aria-label="Product">
         <h3>Product</h3>
