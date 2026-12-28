@@ -11,10 +11,10 @@ import { storageOf } from './storage.js';
 import { countBytes } from './usage.js';
 import { waitForQuorum } from '../shared/cluster.js';
 import { buildEcPart, buildReplicaPart } from '../shared/parts.js';
-import { pickEcNodes, pickReplicaNodes } from '../shared/placement.js';
+import { copiesNeeded, inBucket, pickEcNodes, pickReplicaNodes } from '../shared/placement.js';
 import { purgeVideo } from '../shared/purge.js';
 import { createReader } from '../shared/read.js';
-import { EC_DATA, EC_PARITY, WRITE_QUORUM } from '../shared/settings.js';
+import { EC_DATA, EC_PARITY } from '../shared/settings.js';
 
 export const CHUNK = 5 * 1024 * 1024;                 // never change it: old files are found by counting chunks
 const EC_FROM = 1024 * 1024;
@@ -38,23 +38,26 @@ async function storeChunk(cloudName, id, n, data) {
   const base = { cloudName, publicId: id, kind: 'part' };
   const alive = await cluster.aliveNodes();
 
-  if (data.length < EC_FROM) {
-    const part = buildReplicaPart([{ name: '0', data }]);
+  // Five equal slices: then a small range does not need the whole chunk, and on the nodes no calculation
+  const slice = Math.ceil(data.length / EC_DATA);
+  const slices = Array.from({ length: EC_DATA }, (_, i) => ({ name: String(i), data: data.subarray(i * slice, (i + 1) * slice) }));
+
+  if (data.length < EC_FROM || inBucket(alive)) {
+    const part = buildReplicaPart(data.length < EC_FROM ? [{ name: '0', data }] : slices);
     const targets = pickReplicaNodes(alive);
-    const { ok, all } = await waitForQuorum(cluster.bufferToNodes(targets.map((t) => t.id), key, part.data, part.sha256), WRITE_QUORUM);
-    if (ok.length < WRITE_QUORUM) throw new FileError(503, 'ServiceUnavailable', 'Not enough storage nodes are online. Please try again');
+    const { quorum, all: copies } = copiesNeeded(targets);
+    const { ok, all } = await waitForQuorum(cluster.bufferToNodes(targets.map((t) => t.id), key, part.data, part.sha256), quorum);
+    if (ok.length < quorum) throw new FileError(503, 'ServiceUnavailable', 'Not enough storage nodes are online. Please try again');
     await Blob.create({ ...base, key, scheme: 'replica', size: data.length, sha256: part.sha256, nodes: ok, segments: part.segments });
     all.then(async (results) => {
       const late = results.filter((r) => r.status === 'fulfilled' && !ok.includes(r.value)).map((r) => r.value);
       if (late.length) await Blob.updateOne({ key }, { $addToSet: { nodes: { $each: late } } });
-      if (ok.length + late.length < 3) await requestCheck(key);
+      if (ok.length + late.length < copies) await requestCheck(key);
     }).catch(() => {});
     return;
   }
 
-  // Five equal slices, so that reading normally needs no calculation
-  const slice = Math.ceil(data.length / EC_DATA);
-  const part = buildEcPart(Array.from({ length: EC_DATA }, (_, i) => ({ name: String(i), data: data.subarray(i * slice, (i + 1) * slice) })), EC_DATA, EC_PARITY);
+  const part = buildEcPart(slices, EC_DATA, EC_PARITY);
   const targets = pickEcNodes(alive, part.pieces.length);
   const results = await Promise.allSettled(part.pieces.map((p, i) => cluster.put(targets[i].id, `${key}/p${i}`, p.data, p.data.length, p.sha256)));
   const pieces = part.pieces.map((p, i) => ({ index: i, node: results[i].status === 'fulfilled' ? targets[i].id : null, sha256: p.sha256 }));

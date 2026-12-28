@@ -4,9 +4,9 @@ import { once } from 'node:events';
 import { Blob } from './db.js';
 import { cluster } from './cluster.js';
 import { waitForQuorum } from '../shared/cluster.js';
-import { pickReplicaNodes, pickEcNodes } from '../shared/placement.js';
+import { copiesNeeded, inBucket, pickReplicaNodes, pickEcNodes } from '../shared/placement.js';
 import { buildReplicaPart, buildEcPart } from '../shared/parts.js';
-import { WRITE_QUORUM, EC_DATA, EC_PARITY } from '../shared/settings.js';
+import { EC_DATA, EC_PARITY } from '../shared/settings.js';
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
@@ -36,15 +36,16 @@ export async function storeFile(video, path, buffer, onProblem) {
   const key = `${video.cloudName}/${video.publicId}/${path}`;
   const sum = sha256(buffer);
   const targets = pickReplicaNodes(await cluster.aliveNodes());
-  const { ok, all } = await waitForQuorum(cluster.bufferToNodes(targets.map((t) => t.id), key, buffer, sum), WRITE_QUORUM);
-  if (ok.length < WRITE_QUORUM) throw new Error(`Could not store enough copies of ${path}`);
+  const { quorum } = copiesNeeded(targets);
+  const { ok, all } = await waitForQuorum(cluster.bufferToNodes(targets.map((t) => t.id), key, buffer, sum), quorum);
+  if (ok.length < quorum) throw new Error(`Could not store enough copies of ${path}`);
 
   await Blob.updateOne(
     { key },
     { $set: { cloudName: video.cloudName, publicId: video.publicId, kind: 'file', scheme: 'replica', size: buffer.length, sha256: sum, nodes: ok } },
     { upsert: true },
   );
-  followUp(key, ok, targets.length, all, onProblem);
+  followUp(key, ok, targets, all, onProblem);
 }
 
 // ---------- A part = a group of HLS segments ----------
@@ -55,17 +56,18 @@ export async function storePart(video, quality, partIndex, segments, scheme, onP
   const alive = await cluster.aliveNodes();
   const base = { cloudName: video.cloudName, publicId: video.publicId, kind: 'part' };
 
-  if (scheme === 'replica') {
+  if (scheme === 'replica' || inBucket(alive)) {
     const part = buildReplicaPart(segments);
     const targets = pickReplicaNodes(alive);
-    const { ok, all } = await waitForQuorum(cluster.bufferToNodes(targets.map((t) => t.id), key, part.data, part.sha256), WRITE_QUORUM);
-    if (ok.length < WRITE_QUORUM) throw new Error(`Could not store enough copies of ${key}`);
+    const { quorum } = copiesNeeded(targets);
+    const { ok, all } = await waitForQuorum(cluster.bufferToNodes(targets.map((t) => t.id), key, part.data, part.sha256), quorum);
+    if (ok.length < quorum) throw new Error(`Could not store enough copies of ${key}`);
 
     await Blob.updateOne({ key }, {
       $set: { ...base, scheme: 'replica', size: part.data.length, sha256: part.sha256, nodes: ok, segments: part.segments },
       $unset: { pieces: 1, pieceSize: 1 },
     }, { upsert: true });
-    followUp(key, ok, targets.length, all, onProblem);
+    followUp(key, ok, targets, all, onProblem);
     return;
   }
 
@@ -99,11 +101,11 @@ export async function storePart(video, quality, partIndex, segments, scheme, onP
 }
 
 // After a replicated write: record copies that arrived late, ask for repair if any failed
-function followUp(key, ok, targetCount, all, onProblem) {
+function followUp(key, ok, targets, all, onProblem) {
   all.then(async (results) => {
     const late = results.filter((r) => r.status === 'fulfilled' && !ok.includes(r.value)).map((r) => r.value);
     if (late.length) await Blob.updateOne({ key }, { $addToSet: { nodes: { $each: late } } });
-    if (results.some((r) => r.status === 'rejected') || targetCount < 3) onProblem(key);
+    if (results.some((r) => r.status === 'rejected') || targets.length < copiesNeeded(targets).all) onProblem(key);
   }).catch(() => {});
 }
 

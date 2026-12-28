@@ -7,8 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { Blob, Video } from './db.js';
 import { cluster } from './cluster.js';
 import { waitForQuorum } from '../shared/cluster.js';
-import { pickReplicaNodes } from '../shared/placement.js';
-import { WRITE_QUORUM } from '../shared/settings.js';
+import { copiesNeeded, pickReplicaNodes } from '../shared/placement.js';
 import { QUALITIES, segmentsOf } from './media.js';
 
 const CHUNK = 10 * 1024 * 1024;
@@ -62,12 +61,13 @@ export async function saveRecording(live, file, publish, requestCheck) {
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
       const key = `${cloudName}/${publicId}/chunk_${n}`;
       const targets = pickReplicaNodes(await cluster.aliveNodes());
-      const { ok, all } = await waitForQuorum(cluster.bufferToNodes(targets.map((t) => t.id), key, buffer, sha256), WRITE_QUORUM);
-      if (ok.length < WRITE_QUORUM) throw new Error('Not enough storage nodes');
+      const { quorum, all: copies } = copiesNeeded(targets);
+      const { ok, all } = await waitForQuorum(cluster.bufferToNodes(targets.map((t) => t.id), key, buffer, sha256), quorum);
+      if (ok.length < quorum) throw new Error('Not enough storage nodes');
       await Blob.updateOne({ key }, { $set: { cloudName, publicId, kind: 'chunk', scheme: 'replica', size: buffer.length, sha256, nodes: ok } }, { upsert: true });
       const late = (await all).filter((r) => r.status === 'fulfilled').map((r) => r.value);
       await Blob.updateOne({ key }, { $addToSet: { nodes: { $each: late } } });
-      if (late.length < 3) await requestCheck(key);
+      if (late.length < copies) await requestCheck(key);
       chunks.push({ n, size: buffer.length, sha256 });
       await Video.updateOne({ cloudName, publicId }, { lastActivityAt: new Date() });
     }

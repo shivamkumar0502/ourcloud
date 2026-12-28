@@ -130,6 +130,27 @@ ones are copied three times. A whole zone can be down.
 - For real safety the nine nodes must run on different machines, best in three data centers. On one computer they all
   share one disk.
 
+## Keep the files in Cloudflare R2
+
+By default the files are on our own nine storage nodes. For customers, put them into one R2 bucket instead. Videos, live
+recordings and buckets all move with one line in `gateway/.env`; the other services get it from there.
+
+1. Cloudflare dashboard, R2: create a bucket, for example `ourcloud-videos`. Leave it private.
+2. Create an API token with "Object Read & Write" for this bucket only.
+3. In `gateway/.env`:
+
+```bash
+STORAGE=r2
+R2_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+R2_BUCKET=ourcloud-videos
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+```
+
+`npm start` first stores, reads and deletes a small test file and says what is wrong if that fails. Files from before stay
+where they are and stay readable, in both directions. On a new server the storage nodes are not started at all.
+Amazon S3 works too: set `R2_ENDPOINT=https://s3.ap-south-1.amazonaws.com` and `R2_REGION=ap-south-1`.
+
 ## Webhooks
 
 Add an address on the Webhooks page and we send a signed POST for `video.ready`, `video.failed`, `video.deleted`,

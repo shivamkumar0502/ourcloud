@@ -5,6 +5,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { ROOT, findRunning } from './running.js';
+import { checkR2, r2Settings } from '../shared/r2.js';
 
 const SERVICES = [
   { name: 'nodes', folder: 'storage-node', args: ['start-nodes.js'] },
@@ -52,12 +53,29 @@ for (const [name, address, defaultPort] of needed) {
   if (!await canConnect(url.hostname, port)) giveUp(`${name} is not running (${url.hostname}:${port}). Start it, then run "npm start" again.`);
 }
 
+// Where do the files go? The settings are in gateway/.env only, and every service gets them from here.
+const storageEnv = Object.fromEntries(Object.entries(env).filter(([name]) => name === 'STORAGE' || name.startsWith('R2_')));
+let settings;
+try { settings = r2Settings(env); } catch (error) { giveUp(error.message); }
+if (settings.bucket) {
+  const problem = await checkR2(settings.bucket);
+  if (problem && settings.mode === 'r2') giveUp(`R2 does not work yet.\n${problem}`);
+  if (problem) say('ourcloud', `R2 is not used and does not work: ${problem}`);
+}
+if (settings.mode === 'r2') {
+  say('ourcloud', `new files go to R2, bucket "${settings.bucket.name}"`);
+  // The nodes are only needed for files from before
+  const old = path.join(ROOT, 'storage-node/data');
+  const empty = !fs.existsSync(old) || !fs.readdirSync(old).some((n) => { const files = path.join(old, n, 'files'); return fs.existsSync(files) && fs.readdirSync(files).length; });
+  if (empty) for (const name of ['nodes', 'maintenance']) SERVICES.splice(SERVICES.findIndex((s) => s.name === name), 1);
+}
+
 // ---------- 2. Start everything; restart whatever crashes ----------
 const children = new Map();
 let stopping = false;
 
 function start(service) {
-  const child = spawn(process.execPath, service.args, { cwd: path.join(ROOT, service.folder), stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, service.args, { cwd: path.join(ROOT, service.folder), env: { ...process.env, ...storageEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
   children.set(service.name, child);
   for (const stream of [child.stdout, child.stderr]) {
     let rest = '';
