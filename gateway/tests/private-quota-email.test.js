@@ -9,7 +9,7 @@ process.env.JWT_SECRET = 'test-secret';
 process.env.KAFKA_BROKER = 'localhost:1';
 delete process.env.SMTP_URL;
 
-const { Account, ApiKey, EmailToken, Usage, Video, Blob } = await import('../db.js');
+const { FilePart, Account, ApiKey, EmailToken, Usage, Video, Blob } = await import('../db.js');
 const { cluster, redis } = await import('../cluster.js');
 const { createLoginToken } = await import('../session.js');
 const { encrypt, verifyPassword } = await import('../crypto.js');
@@ -104,6 +104,7 @@ test('"private" in an upload link cannot be removed by the browser', async () =>
 test('an upload that does not fit is refused and leaves no record', async () => {
   mock.method(Video, 'create', async () => {});
   const remove = mock.method(Video, 'deleteOne', async () => {});
+  mock.method(FilePart, 'aggregate', async () => []);
   mock.method(Video, 'aggregate', async () => [{ bytes: 5.2 * GB }]);
   const res = await send('POST', '/videos', { totalSize: 0.5 * GB });
   assert.equal(res.status, 403);

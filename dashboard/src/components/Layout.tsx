@@ -12,6 +12,7 @@ const links = [
   { to: '/upload', label: 'Upload', end: false, for: ['owner', 'admin', 'editor'] },
   { to: '/videos', label: 'Videos', end: false, for: ['owner', 'admin', 'editor'] },
   { to: '/live', label: 'Live', end: false, for: ['owner', 'admin', 'editor'] },
+  { to: '/buckets', label: 'Buckets', end: false, for: ['owner', 'admin', 'editor'] },
   { to: '/keys', label: 'API Keys', end: false, for: ['owner', 'admin'] },
   { to: '/webhooks', label: 'Webhooks', end: false, for: ['owner', 'admin'] },
   { to: '/team', label: 'Team', end: false, for: ['owner'] },

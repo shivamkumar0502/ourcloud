@@ -6,9 +6,9 @@ import { formatDate, timeAgo } from '../format';
 import { Button, Card, CodeBlock, CopyButton, ErrorText, PageHeader, SecretLine } from '../components/ui';
 
 const ROLES: { role: Role; title: string; text: string }[] = [
-  { role: 'upload', title: 'Upload', text: 'Sign upload URLs. What your app server needs.' },
-  { role: 'read', title: 'Read', text: 'Sign links to watch private videos.' },
-  { role: 'admin', title: 'Admin', text: 'Uploads and private videos. Keep it on trusted machines.' },
+  { role: 'upload', title: 'Upload', text: 'Sign upload URLs, and put files into buckets. What your app server needs.' },
+  { role: 'read', title: 'Read', text: 'Sign links to private videos, and read files from buckets.' },
+  { role: 'admin', title: 'Admin', text: 'Everything, also deleting files from buckets. Keep it on trusted machines.' },
 ];
 
 export function Keys() {

@@ -8,7 +8,7 @@ process.env.JWT_SECRET = 'test-secret';
 process.env.KAFKA_BROKER = 'localhost:1';
 process.env.UPLOADS_PER_HOUR = '3';
 
-const { Account, Subtitle, Video, VideoDay, Blob } = await import('../db.js');
+const { FilePart, Account, Subtitle, Video, VideoDay, Blob } = await import('../db.js');
 const { cluster, redis } = await import('../cluster.js');
 const { createLoginToken } = await import('../session.js');
 const { hashPassword } = await import('../crypto.js');
@@ -61,6 +61,7 @@ test('people can still log in when Redis is down', async () => {
 
 test('uploads per hour are limited', async () => {
   mock.method(Video, 'create', async () => {});
+  mock.method(FilePart, 'aggregate', async () => []);
   mock.method(Video, 'aggregate', async () => []);
   for (let i = 0; i < 3; i++) assert.equal((await send('POST', '/videos', { totalSize: 10 })).status, 201);
   assert.equal((await send('POST', '/videos', { totalSize: 10 })).status, 429);
