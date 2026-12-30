@@ -6,8 +6,7 @@ import { checkUploadSignature } from '../signature.js';
 import { cluster } from '../cluster.js';
 import { publish, requestCheck } from '../kafka.js';
 import { waitForQuorum } from '../../shared/cluster.js';
-import { pickReplicaNodes } from '../../shared/placement.js';
-import { WRITE_QUORUM } from '../../shared/settings.js';
+import { copiesNeeded, pickReplicaNodes } from '../../shared/placement.js';
 import { FileTooBigError, StorageFullError, storageOf } from '../storage.js';
 import { hit, tooMany } from '../rateLimit.js';
 
@@ -137,16 +136,17 @@ uploadsRouter.put('/uploads/:cloud/:publicId/chunks/:n', async (req, res) => {
 
   // Module 8: choose 3 nodes, one in each zone (power of two choices inside each zone)
   const targets = pickReplicaNodes(await cluster.aliveNodes());
-  if (targets.length < WRITE_QUORUM) {
+  const { quorum, all: copies } = copiesNeeded(targets);
+  if (targets.length < quorum) {
     return res.status(503).json({ error: 'Not enough storage nodes are alive' });
   }
 
   // Stream the SAME bytes to all of them at once, and reply after 2 of 3 confirm (write quorum)
   const key = `${video.cloudName}/${video.publicId}/chunk_${n}`;
   const writes = cluster.streamToNodes(targets.map((t) => t.id), key, req, size, checksum);
-  const { ok, errors, all } = await waitForQuorum(writes, WRITE_QUORUM);
+  const { ok, errors, all } = await waitForQuorum(writes, quorum);
 
-  if (ok.length < WRITE_QUORUM) {
+  if (ok.length < quorum) {
     const rejected = errors.find((e) => e.status === 400);   // a node said: wrong size or checksum
     return res.status(rejected ? 400 : 502).json({ error: rejected ? rejected.message : 'Could not store enough copies' });
   }
@@ -171,7 +171,7 @@ uploadsRouter.put('/uploads/:cloud/:publicId/chunks/:n', async (req, res) => {
   all.then(async (results) => {
     const late = results.filter((r) => r.status === 'fulfilled' && !ok.includes(r.value)).map((r) => r.value);
     if (late.length) await Blob.updateOne({ key }, { $addToSet: { nodes: { $each: late } } });
-    if (results.some((r) => r.status === 'rejected') || targets.length < 3) await requestCheck(key);
+    if (results.some((r) => r.status === 'rejected') || targets.length < copies) await requestCheck(key);
   }).catch(() => {});
 
   res.status(201).json({ chunk: n, status: 'received' });

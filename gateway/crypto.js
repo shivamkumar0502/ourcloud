@@ -46,3 +46,7 @@ export function safeEqual(a, b) {
   const hashB = crypto.createHash('sha256').update(String(b)).digest();
   return crypto.timingSafeEqual(hashA, hashB);
 }
+
+// ---------- Links to private files in buckets ----------
+const LINK_KEY = crypto.createHmac('sha256', MASTER_KEY).update('bucket links').digest();
+export const linkSignature = (cloud, bucket, key, expires) => crypto.createHmac('sha256', LINK_KEY).update(JSON.stringify([cloud, bucket, key, expires])).digest('base64url');

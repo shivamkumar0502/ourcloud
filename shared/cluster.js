@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { PassThrough } from 'node:stream';
+import { createR2, R2, r2Settings } from './r2.js';
 
 // The list of all storage nodes (id, zone, url)
 export const NODES = JSON.parse(fs.readFileSync(new URL('./nodes.json', import.meta.url), 'utf8'));
@@ -7,7 +8,11 @@ export const zoneOf = (nodeId) => NODES.find((n) => n.id === nodeId)?.zone;
 
 // Everything a service needs to talk to the storage nodes.
 // redis: a connected node-redis client (heartbeats live there)
-export function createCluster({ redis, internalToken }) {
+export function createCluster({ redis, internalToken, settings = r2Settings() }) {
+  // With STORAGE=r2 everything new goes to the bucket. What is on the nodes stays readable, and the other way round.
+  const r2 = settings.bucket && createR2(settings.bucket);
+  const r2Node = r2 && { id: R2, zone: R2, usedBytes: 0, only: settings.mode === 'r2' };
+
   const nodeUrl = (nodeId) => NODES.find((n) => n.id === nodeId).url;
 
   // key like "aman-app/vid_1/hls/720p/part_0" → http://localhost:7004/pieces/aman-app/vid_1/hls/720p/part_0
@@ -19,13 +24,17 @@ export function createCluster({ redis, internalToken }) {
   async function aliveNodes() {
     const beats = await redis.mGet(NODES.map((n) => `node:${n.id}`));
     const dead = new Set(await redis.sMembers('nodes:dead'));
-    return NODES
+    const nodes = NODES
       .map((n, i) => (beats[i] && !dead.has(n.id) ? { ...n, ...JSON.parse(beats[i]) } : null))
       .filter(Boolean);
+    return r2Node ? [...nodes, r2Node] : nodes;
   }
+
+  const needR2 = () => { if (!r2) throw new Error('This file is in R2, but gateway/.env has no R2_... settings'); return r2; };
 
   // ---------- Single-node operations ----------
   async function put(nodeId, key, body, size, sha256) {
+    if (nodeId === R2) { await needR2().put(key, body, size, sha256); return nodeId; }
     const response = await fetch(pieceUrl(nodeId, key), {
       method: 'PUT',
       body,
@@ -43,6 +52,7 @@ export function createCluster({ redis, internalToken }) {
 
   // Read a whole file, or a byte range [start, end] (inclusive), into memory
   async function getBuffer(nodeId, key, range) {
+    if (nodeId === R2) return needR2().getBuffer(key, range);
     const headers = { 'x-internal-token': internalToken };
     if (range) headers.range = `bytes=${range[0]}-${range[1]}`;
     const response = await fetch(pieceUrl(nodeId, key), { headers, signal: AbortSignal.timeout(10000) });
@@ -51,6 +61,7 @@ export function createCluster({ redis, internalToken }) {
   }
 
   async function remove(nodeId, key) {
+    if (nodeId === R2) return r2 ? r2.remove(key) : false;
     const options = { method: 'DELETE', headers: { 'x-internal-token': internalToken }, signal: AbortSignal.timeout(10000) };
     const response = await fetch(pieceUrl(nodeId, key), options).catch(() => null);
     return response?.status === 204 || response?.status === 404;   // true = the file is not there any more

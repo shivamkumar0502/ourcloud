@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/work
+.git
+storage-node/data
+aman-demo

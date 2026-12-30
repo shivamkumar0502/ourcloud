@@ -1,4 +1,8 @@
-import { ZONES } from './settings.js';
+import { WRITE_QUORUM, ZONES } from './settings.js';
+
+// STORAGE=r2: one copy in the bucket is enough, R2 protects it itself
+export const inBucket = (aliveNodes) => aliveNodes.some((n) => n.only);
+export const copiesNeeded = (targets) => (inBucket(targets) ? { quorum: 1, all: 1 } : { quorum: WRITE_QUORUM, all: ZONES.length });
 
 const randomItem = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -14,6 +18,8 @@ function pickInZone(candidates) {
 
 // REPLICATION (Module 8): one node in each zone → 3 copies in 3 buildings
 export function pickReplicaNodes(aliveNodes, exclude = []) {
+  const bucket = aliveNodes.find((n) => n.only);
+  if (bucket) return [bucket];
   const chosen = [];
   for (const zone of ZONES) {
     const candidates = aliveNodes.filter((n) => n.zone === zone && !exclude.includes(n.id));
@@ -30,7 +36,7 @@ export function pickEcNodes(aliveNodes, totalPieces) {
   for (let i = 0; i < totalPieces; i++) {
     const zone = ZONES[i % ZONES.length];
     let candidates = aliveNodes.filter((n) => n.zone === zone);
-    if (!candidates.length) candidates = aliveNodes;            // a whole zone is down: use any node
+    if (!candidates.length) candidates = aliveNodes.filter((n) => ZONES.includes(n.zone));   // a whole zone is down: use any node
     if (!candidates.length) throw new Error('No storage nodes are alive');
     // the node in this zone that holds the fewest pieces of THIS part so far
     candidates.sort((p, q) => used.get(p.id) - used.get(q.id) || p.usedBytes - q.usedBytes);

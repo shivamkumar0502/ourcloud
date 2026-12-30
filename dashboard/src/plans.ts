@@ -36,13 +36,18 @@ const GB_PER_HOUR = 0.7;                     // 480p with sound
 const all = () => true as const;
 export const COMPARE: { title: string; rows: { label: string; value: (id: PlanId) => string | true }[] }[] = [
   { title: 'Videos', rows: [
-    { label: 'Storage, counted by the files you upload', value: (id) => size(PLANS[id].storageGb) },
+    { label: 'Storage for videos and files, counted as you upload them', value: (id) => size(PLANS[id].storageGb) },
     { label: 'Biggest file', value: (id) => size(PLANS[id].maxUploadGb) },
     { label: 'Up to 1080p, in four sizes', value: all },
     { label: 'Folders and statistics', value: all },
   ] },
+  { title: 'Buckets for any file', rows: [
+    { label: 'Buckets', value: (id) => String(PLANS[id].buckets) },
+    { label: 'Works with S3 programs', value: all },
+    { label: 'Public files and links that expire', value: all },
+  ] },
   { title: 'Watching', rows: [
-    { label: 'Streaming a month', value: (id) => size(PLANS[id].streamingGb) },
+    { label: 'Streaming and downloads a month', value: (id) => size(PLANS[id].streamingGb) },
     { label: 'About so many hours watched in 480p', value: (id) => count(Math.round(PLANS[id].streamingGb / GB_PER_HOUR / 10) * 10) },
     { label: `Add ${extra.gb} GB for ${rupees(extra.rupees)}`, value: (id) => (id === 'free' ? '–' : true) },
     { label: 'Private videos and watermark', value: all },

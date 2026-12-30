@@ -166,10 +166,10 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
             <span className="text-neutral-600">Stream everywhere.</span>
           </p>
           <p className="mt-6 max-w-sm text-sm text-neutral-500">
-            Chunked uploads, HLS in up to four qualities, erasure-coded storage across three zones. Built from scratch.
+            {__OWN_NODES__ ? 'Chunked uploads, HLS in up to four qualities, erasure-coded storage across three zones. Built from scratch.' : 'Uploads that survive bad internet, live classes, and playback in up to four qualities.'}
           </p>
         </div>
-        <p className="font-mono text-xs text-neutral-700">9 nodes · 3 zones · 5+4</p>
+        {__OWN_NODES__ && <p className="font-mono text-xs text-neutral-700">9 nodes · 3 zones · 5+4</p>}
       </div>
       <div className="flex items-center justify-center p-8">
         <div className="w-full max-w-sm">

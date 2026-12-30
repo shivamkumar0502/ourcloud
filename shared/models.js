@@ -169,6 +169,48 @@ export function defineModels(mongoose) {
   deliverySchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 3600 });
   const WebhookDelivery = mongoose.models.WebhookDelivery || mongoose.model('WebhookDelivery', deliverySchema);
 
+  // ---------- Buckets: any file, like S3 ----------
+  const bucketSchema = new Schema({
+    cloudName: { type: String, required: true },
+    name: { type: String, required: true },
+    visibility: { type: String, enum: ['public', 'private'], default: 'private' },
+  }, { timestamps: true });
+  bucketSchema.index({ cloudName: 1, name: 1 }, { unique: true });
+  const Bucket = mongoose.models.Bucket || mongoose.model('Bucket', bucketSchema);
+
+  // One file in a bucket. Its bytes are in one or more FileParts, one after the other.
+  const storedFileSchema = new Schema({
+    bucketId: { type: Schema.Types.ObjectId, required: true },
+    cloudName: { type: String, required: true },
+    key: { type: String, required: true },                 // "notes/chapter-1.pdf"
+    size: { type: Number, required: true },
+    etag: { type: String, required: true },
+    type: String,
+    headers: Object,                                       // cache-control, content-encoding
+    meta: Object,                                          // x-amz-meta-*
+    parts: [{ id: String, size: Number, _id: false }],
+    changedAt: { type: Date, required: true },
+  });
+  storedFileSchema.index({ bucketId: 1, key: 1 }, { unique: true });
+  storedFileSchema.index({ 'parts.id': 1 });
+  const StoredFile = mongoose.models.StoredFile || mongoose.model('StoredFile', storedFileSchema);
+
+  // The bytes on the storage nodes, written BEFORE the file appears. What is left over after a crash is found here.
+  const FilePart = mongoose.models.FilePart || mongoose.model('FilePart', new Schema({
+    _id: String,                                           // "file_...": also the publicId of its Blobs
+    cloudName: { type: String, required: true, index: true },
+    state: { type: String, enum: ['writing', 'multipart', 'used', 'trash'], required: true, index: true },
+    size: { type: Number, default: 0 },
+    touchedAt: { type: Date, required: true },
+    uploadId: { type: String, index: true },               // multipart only
+    number: Number,
+    etag: String,
+  }));
+
+  const MultipartUpload = mongoose.models.MultipartUpload || mongoose.model('MultipartUpload', new Schema({
+    _id: String, cloudName: String, bucketId: Schema.Types.ObjectId, key: String, type: String, headers: Object, meta: Object, touchedAt: Date,
+  }));
+
   // ---------- Live classes ----------
   const Live = mongoose.models.Live || mongoose.model('Live', new Schema({
     cloudName: { type: String, required: true, index: true },
@@ -217,5 +259,5 @@ export function defineModels(mongoose) {
   liveStudentSchema.index({ publicId: 1, student: 1 }, { unique: true });
   const LiveStudent = mongoose.models.LiveStudent || mongoose.model('LiveStudent', liveStudentSchema);
 
-  return { Live, LiveMessage, LivePoll, LiveStudent, LiveVote, Account, ApiKey, EmailToken, Folder, Member, Payment, Subtitle, Usage, Video, VideoDay, Blob, Webhook, WebhookDelivery };
+  return { Bucket, FilePart, MultipartUpload, StoredFile, Live, LiveMessage, LivePoll, LiveStudent, LiveVote, Account, ApiKey, EmailToken, Folder, Member, Payment, Subtitle, Usage, Video, VideoDay, Blob, Webhook, WebhookDelivery };
 }

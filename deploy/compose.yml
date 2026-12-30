@@ -1,0 +1,95 @@
+# The whole project on one server. Settings: deploy/.env (made by setup.sh)
+# Only Caddy (80, 443) and OBS (1935) can be reached from the internet. The databases have no open port.
+name: ourcloud
+
+x-app: &app
+  image: ourcloud-app
+  pull_policy: never               # built here, by the gateway below
+  init: true
+  restart: unless-stopped
+  env_file: .env
+  depends_on: [mongo, redis, kafka]
+  logging: &logs { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+
+services:
+  web:
+    image: ourcloud-web
+    build: { context: .., target: web }
+    restart: unless-stopped
+    environment: { DOMAIN: "${DOMAIN}" }
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: [caddy:/data]
+    depends_on: [gateway]
+    logging: *logs
+
+  gateway:
+    <<: *app
+    build: { context: .., target: app }
+    pull_policy: missing
+    working_dir: /app/gateway
+    command: [node, index.js]
+    environment: &inside
+      PORT: "3000"
+      TRUST_PROXY: "1"
+      MONGO_URL: mongodb://mongo:27017/ourcloud
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKER: kafka:9092
+      LIVE_SERVER_URL: http://live:4000
+      LIVE_BIND: 0.0.0.0
+      APP_URL: "https://${DOMAIN}"
+      S3_URL: "https://${DOMAIN}/s3"
+      OBS_URL: "rtmp://${DOMAIN}:1935/live"
+
+  worker:
+    <<: *app
+    working_dir: /app/processing-worker
+    command: [node, index.js]
+    environment: *inside
+    cpu_shares: 256                # a running live class goes before preparing a video
+    stop_grace_period: 30s
+
+  live:
+    <<: *app
+    working_dir: /app/live-server
+    command: [node, index.js]
+    environment: *inside
+    ports: ["1935:1935"]
+    volumes: [live:/app/live-server/work]      # running classes survive an update
+    stop_grace_period: 20s
+
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    command: [mongod, --bind_ip_all, --wiredTigerCacheSizeGB, "1"]
+    volumes: [mongo:/data/db]
+    logging: *logs
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: [redis-server, --save, "60", "1", --protected-mode, "no"]     # no open port, only our services reach it
+    volumes: [redis:/data]
+    logging: *logs
+
+  kafka:
+    image: apache/kafka:3.9.1
+    user: root
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes: [kafka:/var/lib/kafka/data]
+    logging: *logs
+
+volumes: { caddy: {}, live: {}, mongo: {}, redis: {}, kafka: {} }

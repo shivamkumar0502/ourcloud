@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Blob } from './db.js';
 import { cluster } from './cluster.js';
+import { R2 } from '../shared/r2.js';
 import { zoneOf } from '../shared/cluster.js';
 import { pickReplacement } from '../shared/placement.js';
 import { rebuildPiece } from '../shared/erasure.js';
@@ -15,6 +16,8 @@ const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 export async function checkBlob(key, log) {
   const blob = await Blob.findOne({ key });
   if (!blob || blob.deleting) return;
+  // In R2: Cloudflare checks and repairs its own copies. Reading everything again and again would only cost money.
+  if (blob.nodes?.includes(R2)) return void await Blob.updateOne({ _id: blob._id }, { lastCheckedAt: new Date() });
   const alive = await cluster.aliveNodes();
   const aliveIds = new Set(alive.map((n) => n.id));
 

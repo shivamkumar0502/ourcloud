@@ -114,6 +114,65 @@ polls, "raise hand" and a waiting room; the teacher gets attendance as a file fo
 - One live server only: the running classes are on its disk.
 - One student watching one hour in 720p uses about 0.6 GB of streaming, in 360p about 0.2 GB.
 
+## Buckets (our own S3)
+
+Any file, not only videos, on the same nodes with the same safety: files of 1 MB and more are cut into 5 + 4 pieces, smaller
+ones are copied three times. A whole zone can be down.
+
+- Dashboard: create a bucket, drop files, copy links. Private buckets give links that expire.
+- Programs: an S3-compatible API at `<gateway>/s3` (path style, any region). Access key and secret are an API key from the
+  dashboard. Tested with aws-cli, boto3 and the AWS SDK for JavaScript.
+- Works: buckets, put/get/head/delete, ranges, listing with folders, copy, multipart uploads, signed links.
+  Not supported, and answered with an error: versions, ACLs, policies, lifecycle rules, tags, conditional writes.
+- Keys: `upload` writes, `read` reads, `admin` also deletes and manages buckets.
+- Online: the proxy must pass `/s3` to the Gateway with the Host header and path unchanged, without a size limit
+  (nginx: `proxy_set_header Host $http_host; client_max_body_size 0; proxy_request_buffering off;`). Set `S3_URL`.
+- For real safety the nine nodes must run on different machines, best in three data centers. On one computer they all
+  share one disk.
+
+## Keep the files in Cloudflare R2
+
+By default the files are on our own nine storage nodes. For customers, put them into one R2 bucket instead. Videos, live
+recordings and buckets all move with one line in `gateway/.env`; the other services get it from there.
+
+1. Cloudflare dashboard, R2: create a bucket, for example `ourcloud-videos`. Leave it private.
+2. Create an API token with "Object Read & Write" for this bucket only.
+3. In `gateway/.env`:
+
+```bash
+STORAGE=r2
+R2_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+R2_BUCKET=ourcloud-videos
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+```
+
+`npm start` first stores, reads and deletes a small test file and says what is wrong if that fails. Files from before stay
+where they are and stay readable, in both directions. On a new server the storage nodes are not started at all.
+Amazon S3 works too: set `R2_ENDPOINT=https://s3.ap-south-1.amazonaws.com` and `R2_REGION=ap-south-1`.
+
+## Put it online
+
+One Ubuntu server (8 GB of memory for recorded videos, 4 cores and 16 GB for live classes), a domain and an R2 bucket.
+Point the domain to the server first (type A; at Cloudflare "DNS only"). Then, as root on the server:
+
+```bash
+git clone https://github.com/shivamkumar0502/ourcloud /opt/ourcloud
+bash /opt/ourcloud/deploy/setup.sh
+```
+
+It installs Docker, asks for the domain and the R2 key, builds everything, gets the https certificate and starts.
+
+| | |
+|---|---|
+| Change a setting (email, Razorpay, Groq) | `nano /opt/ourcloud/deploy/.env`, then `bash /opt/ourcloud/deploy/update.sh` |
+| Newest code from GitHub | `bash /opt/ourcloud/deploy/update.sh` |
+| What is happening | `docker compose -f /opt/ourcloud/deploy/compose.yml logs -f --tail 50` |
+| Database backup | every night to R2, the last month is kept. By hand: `bash /opt/ourcloud/deploy/backup.sh` |
+| Go back to the backup of the 7th | `bash /opt/ourcloud/deploy/restore.sh 07` |
+
+**Keep a copy of `deploy/.env` in a safe place.** Without its `MASTER_KEY` a backup cannot bring back API keys.
+
 ## Webhooks
 
 Add an address on the Webhooks page and we send a signed POST for `video.ready`, `video.failed`, `video.deleted`,
