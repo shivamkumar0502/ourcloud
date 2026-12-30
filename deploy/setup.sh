@@ -17,6 +17,7 @@ memory=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
 if ! docker compose version >/dev/null 2>&1 || ! docker buildx version >/dev/null 2>&1; then
   say 'Installing Docker'
   apt-get update -q
+  command -v curl >/dev/null || apt-get install -y -q curl
   DEBIAN_FRONTEND=noninteractive apt-get install -y -q docker.io docker-compose-v2 docker-buildx
 fi
 docker info >/dev/null 2>&1 || systemctl enable --now docker
@@ -90,11 +91,15 @@ DOMAIN="$(setting DOMAIN)"
 
 # ---------- 3. Does the domain lead here? Without that there is no https certificate. ----------
 if [ -z "${SKIP_DNS:-}" ]; then
-  mine=" $(hostname -I) "
+  # Oracle, Azure, AWS and Google give the server a private address inside. Only somebody outside knows the public one.
+  public="$(curl -4 -fsS -m 8 https://checkip.amazonaws.com 2>/dev/null || curl -4 -fsS -m 8 https://api.ipify.org 2>/dev/null || true)"
+  public="$(printf %s "$public" | tr -d '[:space:]')"
+  [[ "$public" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || public="$(hostname -I | awk '{print $1}')"
+  mine=" $public $(hostname -I) "
   theirs="$(getent ahostsv4 "$DOMAIN" | awk 'NR==1 {print $1}' || true)"
   if [ -z "$theirs" ] || [[ "$mine" != *" $theirs "* ]]; then
     stop "$DOMAIN does not lead to this server yet (it leads to: ${theirs:-nowhere}).
-At your DNS provider, add this record:   type A   name @ (or the part before your domain)   value $(hostname -I | awk '{print $1}')
+At your DNS provider, add this record:   type A   name @ (or the part before your domain)   value $public
 At Cloudflare set it to \"DNS only\" (grey cloud). Remove other A and AAAA records of this name.
 Wait a few minutes, then run this again."
   fi
@@ -117,6 +122,7 @@ if [ -d /etc/cron.d ]; then
 fi
 
 say "ourcloud is online:  https://$DOMAIN"
-echo "Settings:  $PWD/.env   (keep a copy of this file somewhere else)
+echo "If it does not open: allow the ports 80, 443 and 1935 (TCP) in the firewall of your server provider.
+Settings:  $PWD/.env   (keep a copy of this file somewhere else)
 Update:    bash $PWD/update.sh
 Logs:      docker compose -f $PWD/compose.yml logs -f --tail 50"
