@@ -151,6 +151,28 @@ R2_SECRET_ACCESS_KEY=...
 where they are and stay readable, in both directions. On a new server the storage nodes are not started at all.
 Amazon S3 works too: set `R2_ENDPOINT=https://s3.ap-south-1.amazonaws.com` and `R2_REGION=ap-south-1`.
 
+## Put it online
+
+One Ubuntu server (8 GB of memory for recorded videos, 4 cores and 16 GB for live classes), a domain and an R2 bucket.
+Point the domain to the server first (type A; at Cloudflare "DNS only"). Then, as root on the server:
+
+```bash
+git clone https://github.com/shivamkumar0502/ourcloud /opt/ourcloud
+bash /opt/ourcloud/deploy/setup.sh
+```
+
+It installs Docker, asks for the domain and the R2 key, builds everything, gets the https certificate and starts.
+
+| | |
+|---|---|
+| Change a setting (email, Razorpay, Groq) | `nano /opt/ourcloud/deploy/.env`, then `bash /opt/ourcloud/deploy/update.sh` |
+| Newest code from GitHub | `bash /opt/ourcloud/deploy/update.sh` |
+| What is happening | `docker compose -f /opt/ourcloud/deploy/compose.yml logs -f --tail 50` |
+| Database backup | every night to R2, the last month is kept. By hand: `bash /opt/ourcloud/deploy/backup.sh` |
+| Go back to the backup of the 7th | `bash /opt/ourcloud/deploy/restore.sh 07` |
+
+**Keep a copy of `deploy/.env` in a safe place.** Without its `MASTER_KEY` a backup cannot bring back API keys.
+
 ## Webhooks
 
 Add an address on the Webhooks page and we send a signed POST for `video.ready`, `video.failed`, `video.deleted`,
